@@ -20,20 +20,39 @@ Opinionated MSBuild SDK for .NET projects.
     "ANcpLua.NET.Sdk": "4.0.1",
     "ANcpLua.NET.Sdk.Web": "4.0.1",
     "ANcpLua.NET.Sdk.Test": "4.0.1"
+  },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
   }
 }
 ```
 
-Requires .NET SDK 11.0.100 or later; the build stops with a `POLICY` error on an older SDK.
+The `test` entry makes `dotnet test` run the test projects on Microsoft.Testing.Platform, which the
+xUnit v3 setup of `ANcpLua.NET.Sdk.Test` uses. Without it, `dotnet test` stops with "Testing with VSTest
+target is no longer supported by Microsoft.Testing.Platform on .NET 10 SDK and later".
+
+Requires .NET SDK 11.0.100 or later. On an older SDK (for example when `global.json` doesn't pin
+`sdk.version`), a project that declares no target framework gets the SDK's `net11.0` default, so restore
+stops with `NETSDK1045` (the SDK can't target .NET 11.0) before the SDK's own check runs. A project that
+targets an older framework, such as `net10.0`, gets past restore and stops with
+`POLICY: .NET SDK 11.0.100+ required`.
 
 ```xml
-<!-- Library/Console/Worker -->
+<!-- Library -->
 <Project Sdk="ANcpLua.NET.Sdk"></Project>
+
+<!-- Console app or worker service: without OutputType Exe the project builds as a library,
+     and top-level statements fail with CS8805 -->
+<Project Sdk="ANcpLua.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+</Project>
 
 <!-- Web API -->
 <Project Sdk="ANcpLua.NET.Sdk.Web"></Project>
 
-<!-- Test -->
+<!-- Test (the SDK sets OutputType Exe) -->
 <Project Sdk="ANcpLua.NET.Sdk.Test"></Project>
 ```
 
@@ -52,9 +71,11 @@ enforcement target errors if a consumer overrides it). Every consuming repo must
 </Project>
 ```
 
-Without it, restore fails with `NU1015: PackageReference items do not have a version specified`
-on the SDK-injected analyzers (`ANcpLua.Analyzers`, `Microsoft.CodeAnalysis.BannedApiAnalyzers`)
-because the SDK switches them to `GlobalPackageReference`, which only resolves through CPM.
+Without it, restore fails with `NU1015: The following PackageReference item(s) do not have a version
+specified` on the packages the SDK injects as `GlobalPackageReference`, which only resolves through CPM
+(`src/Build/Common/GlobalPackages.props`): `ANcpLua.Analyzers` and
+`Microsoft.CodeAnalysis.BannedApiAnalyzers` in every project, `Microsoft.Sbom.Targets` in packable
+projects (unless `GenerateSBOM` is `false`), and `AwesomeAssertions.Analyzers` in test projects.
 
 ## Moving to 4.0
 
@@ -87,7 +108,7 @@ together. Finish that PR on its branch:
 
 ## Documentation
 
-- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — the 89 AL00xx/AL18xx diagnostics this SDK auto-injects, organized by domain band.
+- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — this SDK release (4.0.1) injects ANcpLua.Analyzers 3.0.0, which has 90 diagnostics, `AL1000` to `AL1802`. The rule tables there describe the analyzers' `main`, which has removed five of them (AL1504, AL1505, AL1800–AL1802) after 3.0.0.
 - **[Per-rule editorconfig profile](src/Config/Analyzer.ANcpLua.Analyzers.editorconfig)** — the severity table shipped alongside the SDK; consumers override individual rules via the standard `dotnet_diagnostic.{ID}.severity = …` form.
 
 ## Related
