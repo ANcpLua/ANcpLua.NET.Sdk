@@ -17,9 +17,9 @@ Opinionated MSBuild SDK for .NET projects.
     "rollForward": "latestFeature"
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "4.0.1",
-    "ANcpLua.NET.Sdk.Web": "4.0.1",
-    "ANcpLua.NET.Sdk.Test": "4.0.1"
+    "ANcpLua.NET.Sdk": "4.0.2",
+    "ANcpLua.NET.Sdk.Web": "4.0.2",
+    "ANcpLua.NET.Sdk.Test": "4.0.2"
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"
@@ -108,7 +108,7 @@ together. Finish that PR on its branch:
 
 ## Documentation
 
-- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — this SDK release (4.0.1) injects ANcpLua.Analyzers 3.0.0, which has 90 diagnostics, `AL1000` to `AL1802`. The rule tables there describe the analyzers' `main`, which has removed five of them (AL1504, AL1505, AL1800–AL1802) after 3.0.0.
+- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — this SDK release (4.0.2) injects ANcpLua.Analyzers 3.0.1, which has 85 diagnostics, `AL1000` to `AL1799`. 3.0.1 removed five rules that 3.0.0 had (AL1504, AL1505, AL1800–AL1802).
 - **[Per-rule editorconfig profile](src/Config/Analyzer.ANcpLua.Analyzers.editorconfig)** — the severity table shipped alongside the SDK; consumers override individual rules via the standard `dotnet_diagnostic.{ID}.severity = …` form.
 
 ## Related
