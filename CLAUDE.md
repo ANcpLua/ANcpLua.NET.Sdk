@@ -56,7 +56,7 @@ dotnet run --project tools/SdkGenerator          # -> src/Sdk/<variant>/Sdk.prop
 dotnet run --project tools/ConfigFilesGenerator  # -> src/Config/Analyzer.*.editorconfig, BannedSymbols.*.txt
 ```
 
-`global.json` pins .NET SDK `11.0.100` (rollForward `latestFeature`, prerelease allowed) and
+`global.json` pins .NET SDK `11.0.101` (rollForward `latestFeature`, prerelease allowed) and
 sets the test runner to `Microsoft.Testing.Platform`.
 
 ## SDK import chain

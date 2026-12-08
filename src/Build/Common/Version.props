@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <PropertyGroup Label=".NET SDK">
-    <DotNetSdkVersion>11.0.100</DotNetSdkVersion>
+    <DotNetSdkVersion>11.0.101</DotNetSdkVersion>
     <DotNetSdkRollForward>latestMinor</DotNetSdkRollForward>
   </PropertyGroup>
 
@@ -57,7 +57,7 @@
   <PropertyGroup Label="Microsoft.Extensions">
     <MicrosoftExtensionsVersion>11.0.1</MicrosoftExtensionsVersion>
     <!-- The .NET runtime servicing line: one value for every package that ships with it. -->
-    <DotNetRuntimeVersion>11.0.0</DotNetRuntimeVersion>
+    <DotNetRuntimeVersion>11.0.1</DotNetRuntimeVersion>
     <AspNetCoreVersion>$(DotNetRuntimeVersion)</AspNetCoreVersion>
     <MicrosoftBclAsyncInterfacesVersion>$(DotNetRuntimeVersion)</MicrosoftBclAsyncInterfacesVersion>
     <!-- Transitive security pin on the runtime line: NuGet.Packaging (via Microsoft.CodeAnalysis.Analyzer.Testing)

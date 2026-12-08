@@ -40,7 +40,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             {
               "sdk": {
                 "rollForward": "latestMinor",
-                "version": "11.0.100"
+                "version": "11.0.101"
               }
             }
             """);
