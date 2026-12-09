@@ -47,6 +47,17 @@ Tests run with 3 SDK import styles to ensure all work correctly:
 - `SdkElement`: `<Sdk Name="ANcpLua.NET.Sdk" />`
 - `SdkElementDirectoryBuildProps`: SDK in Directory.Build.props
 
+### PATH of a pack
+
+`PackAsync` runs `dotnet pack` with a PATH that holds the dotnet root alone. In CI mode a pack runs the
+SBOM step, and its component detection starts `ant -version`, `mvn --version`, `pip --version` and
+`python -m pip --version` from PATH on every scan, whatever the project contains; the task has no
+parameter that limits the detectors (Microsoft.Sbom.Targets 4.1.5 and 4.1.13, measured 2026-12-09). On a
+Mac where `ant` was another vendor's quarantined CLI, each pack raised a Gatekeeper dialog and the suite
+waited for a click. A pack that needs a tool from the machine (npm, for one) passes its own `PATH` in
+`environmentVariables`. `PackEnvironmentTests` fails once the scan stops starting `ant`; check the other
+three tools then and remove the PATH override in `SdkProjectBuilder`.
+
 ### Fixture Pattern
 
 `PackageFixture` provides shared SDK packages — built once at test run start,

@@ -22,7 +22,12 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- SBOM for packable projects -->
+  <!-- SBOM for packable projects.
+       The task scans the project directory with every default detector of its bundled component detection and
+       takes no parameter that limits them. On each scan it starts `ant -version` and the version probes of `mvn`,
+       `pip`, `pip3` and `python -m pip` from PATH, whatever the project contains (measured 2026-12-09 on 4.1.5
+       and 4.1.13; tests/ANcpLua.Sdk.Tests/PackEnvironmentTests.cs repeats it). Once Microsoft.Sbom.Targets
+       passes arguments on to component detection, limit the detectors here to NuGet and npm. -->
   <ItemGroup Condition="'$(GenerateSBOM)' != 'false' And '$(IsPackable)' == 'true' And '$(ManagePackageVersionsCentrally)' == 'true'">
     <GlobalPackageReference Include="Microsoft.Sbom.Targets" Version="$(SbomTargetsVersion)">
       <PrivateAssets>all</PrivateAssets>

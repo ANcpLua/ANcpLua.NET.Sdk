@@ -321,7 +321,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             processArguments.AddRange(arguments);
         processArguments.Add("/bl");
 
-        var configureEnvironment = BuildEnvironmentConfigurator(dotnetPath, dotnetRoot, vstestDiagPath, environmentVariables);
+        var configureEnvironment = BuildEnvironmentConfigurator(command, dotnetPath, dotnetRoot, vstestDiagPath, environmentVariables);
 
         Output?.WriteLine("Executing: " + dotnetPath + " " + string.Join(' ', processArguments));
 
@@ -389,6 +389,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
     }
 
     private Action<ProcessWrapperEnvironmentVariables> BuildEnvironmentConfigurator(
+        string command,
         FullPath dotnetPath,
         string dotnetRoot,
         FullPath vstestDiagPath,
@@ -429,6 +430,15 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             variables.Set("NUGET_PLUGINS_CACHE_PATH", packageDirectory / "nuget-plugins-cache");
             if (msbuildSdksPath is not null)
                 variables.Set("MSBuildSDKsPath", msbuildSdksPath);
+
+            // A pack in CI mode runs the SBOM step, and its component detection starts `ant -version`,
+            // `mvn --version`, `pip --version` and `python -m pip --version` from PATH on every scan,
+            // whatever the project contains; the task has no parameter that limits the detectors
+            // (Microsoft.Sbom.Targets 4.1.5, measured 2026-12-09). A throwaway pack needs no tool but
+            // dotnet, so its PATH holds the dotnet root alone and it starts nothing from the machine it
+            // runs on. PackEnvironmentTests shows both halves; a caller's own PATH below still wins.
+            if (command is "pack")
+                variables.Set("PATH", dotnetRoot);
 
             if (callerEnvironment is not null)
                 foreach (var (name, value) in callerEnvironment)
