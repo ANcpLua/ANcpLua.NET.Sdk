@@ -265,12 +265,17 @@ fluently and `BuildAsync()`. Tests parametrize over three import styles — `<Pr
   `acc1041` was already on `main` and put the tag `v4.1.1` on `acc1041`, where it does not belong;
   that commit's own run then read "HEAD is tagged v4.1.1", packed 4.1.1 again and pushed nothing
   (`--skip-duplicate`). So the 4.1.1 package is `c1e83e8`, `v4.2.0` has no package, and the commit
-  after `acc1041` was tagged `v4.2.1` by hand so that its run published 4.2.1. Since then the
-  release step passes `--target "$GITHUB_SHA"`: a run tags the commit it was started for.
-  `create_nuget` and `deploy` still check out the tip of `main`, so that a self-heal commit of
-  `lint_config` is packed, and a commit pushed while a run is in progress can end up in that run's
-  package. Wait until no publish run is queued or in progress before you push
-  (`gh run list --branch main --json status,headSha`).
+  after `acc1041` was tagged `v4.2.1` by hand so that its run published 4.2.1.
+- Since 2026-12-10 a publish run works on one commit. `lint_config` checks out the commit the run
+  was started for and hands on the commit it ends on (`build_sha`: that commit, or the self-heal
+  commit pushed on top of it). `create_nuget`, `test` and `deploy` check out `build_sha`, the
+  release tag targets it, and `deploy` stops when its checkout is another commit. A push that
+  arrives while a run waits or runs stays out of that run's package, so a push does not have to
+  wait for a running publish. Before that, pack and deploy took the tip of `main`. Runs on `main`
+  go one at a time (the workflow's `concurrency` group); a commit whose run GitHub cancels in the
+  queue ships with the next run. One case mixes commits: when `main` has moved and `lint_config`
+  rebases its self-heal commit onto it, `build_sha` holds the newer commits too, and their own run
+  then finds its version published.
 - A push to `main` ships the next patch. A minor or major version is a tag `vX.Y.Z` on the commit,
   pushed in the same `git push` (v4.1.0 on 2026-12-08, v5.0.0 on 2026-12-10). A change that takes
   something away from consumers gets a major version and a "Moving to N.0" section in `README.md`
