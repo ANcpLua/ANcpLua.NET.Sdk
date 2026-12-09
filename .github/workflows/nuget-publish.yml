@@ -297,5 +297,9 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release $TAG already exists, skipping"
           else
-            gh release create "$TAG" --generate-notes --title "$TAG"
+            # --target: without it the tag goes onto whatever commit is the head of main at
+            # this moment. On 2026-12-10 the run for c1e83e8 put v4.1.1 on acc1041 that way,
+            # and acc1041's own run then packed 4.1.1 again instead of 4.2.0. A tag that
+            # already exists (a minor or major, pushed with its commit) stays where it is.
+            gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes --title "$TAG"
           fi
