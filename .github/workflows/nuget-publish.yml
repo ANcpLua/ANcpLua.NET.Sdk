@@ -24,10 +24,15 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      build_sha: ${{ steps.build_sha.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
+          # A push or a manual run takes the commit the run was started for, not the branch:
+          # main can have moved on while the run waited in the queue. A pull request takes its
+          # head branch, so that a self-heal commit can be pushed to it.
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -86,6 +91,15 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "git rebase failed - resolve the config drift by hand" }
           }
           throw "Could not push regenerated config files after 3 attempts"
+      - name: Record the commit this run builds
+        id: build_sha
+        run: |
+          # The commit the run was started for, or the self-heal commit pushed on top of it.
+          # create_nuget, test and deploy check out this commit, so a push that arrives while
+          # the run is in progress stays out of its package, its tests and its tag.
+          $sha = git rev-parse HEAD
+          Write-Host "Run started for $env:GITHUB_SHA builds $sha"
+          "sha=$sha" >> $env:GITHUB_OUTPUT
 
   compute_version:
     runs-on: ubuntu-latest
@@ -146,13 +160,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Take the branch tip so a self-heal commit from lint_config is packed. This must
-          # cover workflow_dispatch as well as push: deploy's gate is `github.ref ==
-          # 'refs/heads/main'`, which a manual dispatch against main also satisfies, so
-          # restricting this to push would still let a dispatch publish stale config.
+          # The commit lint_config ended on: the one this run was started for, or its
+          # self-heal commit, so that regenerated config is packed. Until 2026-12-10 this was
+          # the branch tip, and a commit pushed while a run was in progress could end up in
+          # that run's package. This must cover workflow_dispatch as well as push: deploy's
+          # gate is `github.ref == 'refs/heads/main'`, which a manual dispatch against main
+          # also satisfies, so restricting this to push would still let a dispatch publish
+          # stale config.
           # Empty on pull_request to keep the default merge-ref checkout, which fork PRs
           # depend on (their head branch does not exist in this repo).
-          ref: ${{ github.event_name != 'pull_request' && github.ref_name || '' }}
+          ref: ${{ github.event_name != 'pull_request' && needs.lint_config.outputs.build_sha || '' }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -174,11 +191,13 @@ jobs:
       matrix:
         runs-on: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.runs-on }}
-    needs: [create_nuget, compute_version]
+    needs: [create_nuget, compute_version, lint_config]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          # The commit the packages were packed from; a pull request keeps its merge ref.
+          ref: ${{ github.event_name != 'pull_request' && needs.lint_config.outputs.build_sha || '' }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: nuget
@@ -219,7 +238,17 @@ jobs:
           # Match create_nuget: "Must Publish Packages" below diffs HEAD against the previous
           # tag over src/**, so it must see any self-heal commit too. At the run SHA, a release
           # whose only change was a regenerated config would be judged "no changes" and skipped.
-          ref: ${{ github.event_name != 'pull_request' && github.ref_name || '' }}
+          ref: ${{ needs.lint_config.outputs.build_sha }}
+      - name: Check that this job has the commit the run builds
+        shell: bash
+        env:
+          BUILD_SHA: ${{ needs.lint_config.outputs.build_sha }}
+        run: |
+          # An empty output would make the checkout above fall back to its default ref without
+          # a word, and the release step below would tag nothing sensible.
+          head="$(git rev-parse HEAD)"
+          echo "Run started for $GITHUB_SHA, builds $BUILD_SHA, checked out $head"
+          test -n "$BUILD_SHA" && test "$head" = "$BUILD_SHA"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: nuget
@@ -289,6 +318,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.compute_version.outputs.package_version }}
+          BUILD_SHA: ${{ needs.lint_config.outputs.build_sha }}
         run: |
           # Tag name matches the convention used by the human/CLI (v3.3.1, not 3.3.1).
           # Older runs used the bare "$VERSION" which created a second tag alongside the
@@ -299,7 +329,8 @@ jobs:
           else
             # --target: without it the tag goes onto whatever commit is the head of main at
             # this moment. On 2026-12-10 the run for c1e83e8 put v4.1.1 on acc1041 that way,
-            # and acc1041's own run then packed 4.1.1 again instead of 4.2.0. A tag that
+            # and acc1041's own run then packed 4.1.1 again instead of 4.2.0. The target is
+            # the commit the packages were packed from (lint_config's build_sha). A tag that
             # already exists (a minor or major, pushed with its commit) stays where it is.
-            gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes --title "$TAG"
+            gh release create "$TAG" --target "$BUILD_SHA" --generate-notes --title "$TAG"
           fi
