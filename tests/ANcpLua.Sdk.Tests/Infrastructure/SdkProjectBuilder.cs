@@ -217,14 +217,6 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         (string Name, string Value)[]? environmentVariables = null) =>
         RunMaterializedAsync("pack", arguments, environmentVariables);
 
-    public Task<BuildResult> RestoreAsync(
-        string[]? arguments = null,
-        (string Name, string Value)[]? environmentVariables = null)
-    {
-        GenerateCsprojFile();
-        return ExecuteDotnetCommandAsync("restore", arguments, environmentVariables);
-    }
-
     private Task<BuildResult> RunMaterializedAsync(
         string command,
         string[]? arguments,
@@ -303,10 +295,10 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
 
     private static ITestOutputHelper? Output => TestContext.Current.TestOutputHelper;
 
-    public async Task<BuildResult> ExecuteDotnetCommandAsync(
+    private async Task<BuildResult> ExecuteDotnetCommandAsync(
         string command,
-        string[]? arguments = null,
-        (string Name, string Value)[]? environmentVariables = null)
+        string[]? arguments,
+        (string Name, string Value)[]? environmentVariables)
     {
         _buildCount++;
         LogProjectFiles(command);

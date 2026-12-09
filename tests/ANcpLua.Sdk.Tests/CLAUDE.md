@@ -55,9 +55,10 @@ SBOM step, and its component detection starts `ant -version`, `mvn --version`, `
 `python -m pip --version` from PATH on every scan, whatever the project contains; the task has no
 parameter that limits the detectors (Microsoft.Sbom.Targets 4.1.5 and 4.1.13, measured 2026-12-09). On a
 Mac where `ant` was another vendor's quarantined CLI, each pack raised a Gatekeeper dialog and the suite
-waited for a click. A pack that needs a tool from the machine (npm, for one) passes its own `PATH` in
-`environmentVariables`. `PackEnvironmentTests` fails once the scan stops starting `ant`; check the other
-three tools then and remove the PATH override in `SdkProjectBuilder`.
+waited for a click. A pack that needs a tool from the machine (`ant`, for one, in
+`PackEnvironmentTests`) passes its own `PATH` in `environmentVariables`. `PackEnvironmentTests` fails
+once the scan stops starting `ant`; check the other three tools then and remove the PATH override in
+`SdkProjectBuilder`.
 
 ### Fixture Pattern
 

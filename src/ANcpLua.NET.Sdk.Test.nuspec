@@ -20,7 +20,6 @@
     <file src="Build/Common/Common.targets" target="Build/Common/"/>
     <file src="Build/Common/Version.props" target="Build/Common/"/>
     <file src="Build/Common/ContinuousIntegrationBuild.props" target="Build/Common/"/>
-    <file src="Build/Common/Npm.targets" target="Build/Common/"/>
     <file src="Build/Common/Tests.targets" target="Build/Common/"/>
     <file src="Build/Common/GlobalPackages.props" target="Build/Common/"/>
     <file src="Build/Common/SourceGenerators.targets" target="Build/Common/"/>

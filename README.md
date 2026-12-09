@@ -17,9 +17,9 @@ Opinionated MSBuild SDK for .NET projects.
     "rollForward": "latestFeature"
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "4.0.2",
-    "ANcpLua.NET.Sdk.Web": "4.0.2",
-    "ANcpLua.NET.Sdk.Test": "4.0.2"
+    "ANcpLua.NET.Sdk": "5.0.0",
+    "ANcpLua.NET.Sdk.Web": "5.0.0",
+    "ANcpLua.NET.Sdk.Test": "5.0.0"
   },
   "test": {
     "runner": "Microsoft.Testing.Platform"
@@ -99,6 +99,32 @@ else of the SDK, by referencing the package (4.2.1 or later):
 
 To deviate, set the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set
 in the build and in Rider.
+
+## Moving to 5.0
+
+5.0 removes the npm restore that the SDK could run before a NuGet restore: `Build/Common/Npm.targets`
+with the targets `NpmRestore` and `NpmInstall`, the `NpmPackageFile` item and the properties
+`EnableDefaultNpmPackageFile`, `NpmRestoreLockedMode` and `NpmCacheDirectory`. It was opt-in and came
+with the SDK's first commit; no repository in the ANcpLua organization had opted in (GitHub code
+search, 2026-12-10), and 24 of its 30 tests failed on a machine without npm.
+
+A project that never set `EnableDefaultNpmPackageFile` and declares no `NpmPackageFile` item changes
+nothing but the version number. For a project that opted in, nothing restores `node_modules` any
+more, and the SDK does not report that the property or the item is ignored. Give that project a
+target of its own, with the package manager it uses:
+
+```xml
+<Target Name="RestoreJsPackages" BeforeTargets="Restore;CollectPackageReferences"
+        Inputs="package.json" Outputs="node_modules/.install-stamp">
+  <Exec Command="bun install" />
+  <Touch Files="node_modules/.install-stamp" AlwaysCreate="true" />
+</Target>
+```
+
+The target runs on `dotnet restore` and `dotnet build`, for the project and for a solution that
+contains it, and the stamp file keeps it from running again until `package.json` changes (checked
+2026-12-10 with bun 1.4.5 on .NET SDK 11.0.101). With npm the command is `npm install`, or `npm ci`
+where the lock file must stay as committed.
 
 ## Moving to 4.0
 

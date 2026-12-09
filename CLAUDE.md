@@ -80,7 +80,6 @@ Build/Common/Common.props   → imports ContinuousIntegrationBuild.props
 Build/Common/Common.targets → imports, in order:
       SourceGenerators.targets
       Tests.targets               (only when IsTestProject == true)
-      Npm.targets
       ../Enforcement/VersionEnforcement.targets   # ANCPSDK002: verifies Version.props was imported
 ```
 
@@ -237,7 +236,7 @@ src/
   ANcpLua.NET.Sdk[.Web|.Test|.Templates].csproj / .nuspec   # the packaging projects
   Build/
     Common/        # Version.props (truth), Common.props/.targets, GlobalPackages.props,
-                   #   SourceGenerators.targets, Tests.targets, Npm.targets, CI detection
+                   #   SourceGenerators.targets, Tests.targets, CI detection
     Enforcement/   # Enforcement.props (banned pkgs), Determinism…, VersionEnforcement.targets
   Config/          # FLAT since v3.3.0: Rules.props (the shared rule set's entry), Rider.editorconfig,
                    #   Analyzer.*.editorconfig, *.editorconfig style files, BannedSymbols*.txt,
@@ -272,6 +271,10 @@ fluently and `BuildAsync()`. Tests parametrize over three import styles — `<Pr
   `lint_config` is packed, and a commit pushed while a run is in progress can end up in that run's
   package. Wait until no publish run is queued or in progress before you push
   (`gh run list --branch main --json status,headSha`).
+- A push to `main` ships the next patch. A minor or major version is a tag `vX.Y.Z` on the commit,
+  pushed in the same `git push` (v4.1.0 on 2026-12-08, v5.0.0 on 2026-12-10). A change that takes
+  something away from consumers gets a major version and a "Moving to N.0" section in `README.md`
+  that says what went, why and what to do instead; the repository keeps no CHANGELOG file.
 - The publish gate watches `'*.nuspec' 'src/**/*' 'tests/**/*'`. Editing **only** a workflow or
   docs leaves `has_changes` false by design (the deploy job reports success with zero steps) —
   touch a watched path to force a publish.
