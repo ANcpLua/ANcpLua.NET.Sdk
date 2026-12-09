@@ -1,7 +1,7 @@
 ---
 type: spec
 status: draft
-date: "2026-12-09"
+date: "2026-12-10"
 prd: "ANcpLua/RefTrace docs/prd/agent-diagnostics.md#requirements R8 (goals G2 and G3)"
 ---
 
@@ -228,14 +228,15 @@ reference goes into `Directory.Packages.props`:
 
 ```xml
 <ItemGroup>
-  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.0" />
+  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.1" />
 </ItemGroup>
 ```
 
 Without central package management the same line is a
-`<PackageReference Include="ANcpLua.NET.Sdk" Version="4.2.0" PrivateAssets="all" />` in
+`<PackageReference Include="ANcpLua.NET.Sdk" Version="4.2.1" PrivateAssets="all" />` in
 `Directory.Build.props`. The package's properties are set after `Directory.Build.props` and before
-the project file, so a project file can still change them.
+the project file, so a project file can still change them. 4.2.1 is the first published version with
+the set.
 
 The package is the SDK's own, used two ways, instead of a fifth package. The publish workflow pushes
 four package ids through a trusted-publishing login; whether that policy accepts a new id is not

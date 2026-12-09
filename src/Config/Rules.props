@@ -3,7 +3,7 @@
     The shared rule set (docs/specs/shared-rule-set.md): one import decides what the compiler, the
     .NET analyzers and Rider report as a warning. ANcpLua.NET.Sdk imports this file for its consumers;
     a project on Microsoft.NET.Sdk gets it through a PackageReference to ANcpLua.NET.Sdk, whose
-    build/ANcpLua.NET.Sdk.props imports it and nothing else of the SDK.
+    build/ANcpLua.NET.Sdk.props imports it and nothing else of the SDK. Published from 4.2.1 on.
   -->
   <PropertyGroup>
     <ANcpLuaRulesImported>true</ANcpLuaRulesImported>

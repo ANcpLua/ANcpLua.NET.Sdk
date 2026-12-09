@@ -88,12 +88,12 @@ reports a concern, Rider's inspection for it is off. [docs/specs/shared-rule-set
 has the curation and the measurements.
 
 Projects on this SDK have the set. A repository that does not use the SDK gets the set, and nothing
-else of the SDK, by referencing the package (4.2.0 or later):
+else of the SDK, by referencing the package (4.2.1 or later):
 
 ```xml
 <!-- Directory.Packages.props -->
 <ItemGroup>
-  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.0" />
+  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.1" />
 </ItemGroup>
 ```
 

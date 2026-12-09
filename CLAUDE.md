@@ -261,6 +261,15 @@ fluently and `BuildAsync()`. Tests parametrize over three import styles — `<Pr
   expanded to zero matches on Windows pack agents (v3.3.0 regression); see `src/*.nuspec`.
 - Git tags use a `v` prefix (`v3.4.x`); CI's `gh release create` makes the tag so it matches
   the CLI push convention. Don't re-assign an existing remote tag — use the next patch version.
+- Two pushes in a row can lose a release (seen 2026-12-10). `gh release create` without `--target`
+  tags the head of `main` at release time. The run for `c1e83e8` published 4.1.1 while `acc1041` was
+  already on `main`, so the tag `v4.1.1` landed on `acc1041`; that commit's own run then read
+  "HEAD is tagged v4.1.1", packed 4.1.1 again and pushed nothing (`--skip-duplicate`). `v4.1.1` and
+  `v4.2.0` both point at `acc1041`, and no package has that commit's content: 4.1.1 is `c1e83e8`, and
+  the commit after `acc1041` was tagged `v4.2.1` by hand so that its run publishes 4.2.1. Until
+  the workflow gives the release its own commit as target, wait for a running publish before you
+  push, or tag your commit yourself (`vX.Y.Z`) and push the tag with it: a tag that exists is not
+  moved, and the run uses its version.
 - The publish gate watches `'*.nuspec' 'src/**/*' 'tests/**/*'`. Editing **only** a workflow or
   docs leaves `has_changes` false by design (the deploy job reports success with zero steps) —
   touch a watched path to force a publish.
