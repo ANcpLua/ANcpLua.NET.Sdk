@@ -296,9 +296,9 @@ the key: `Global.editorconfig` 50, `Compiler.editorconfig` 40, `Rider.editorconf
   two comment lines.
 - A Rider key is `resharper_`, the inspection id in snake case, `_highlighting`. The conversion is
   `StringUtil.MakeUnderscoreCaseName` in jb's `JetBrains.Platform.Core.dll` (decompiled from jb
-  2026.3.1); `RuleSetTests.RiderKey` repeats it. It was checked by effect for the inspections nami
-  and the probe reported, which disappeared when their keys were set to `none`; for the others the
-  key is derived, not observed.
+  2026.3.1); `RuleSetTests.RiderKey` repeats it. It was checked by effect for the inspections that
+  nami, ancplua-fprog and the probes reported: with their keys at `none` they were gone (A4, A8). For
+  the others the key is derived, not observed.
 
 ## Acceptance criteria
 
@@ -332,7 +332,10 @@ When a project on `Microsoft.NET.Sdk` references the package `ANcpLua.NET.Sdk` a
 without `CI`, then the build reports IDE0051 for an unused private member, `AnalysisMode` is `None`,
 and neither `ANcpLuaSdkName` nor `GenerateDocumentationFile` is set.
 
-**Proof:** `RuleSetTests.PackageReference_OnMicrosoftNetSdk_AppliesTheRuleSetAndNothingElse` passes.
+**Proof:** `RuleSetTests.PackageReference_OnMicrosoftNetSdk_AppliesTheRuleSetAndNothingElse` passes. With the
+published package 4.2.1 from nuget.org (2026-12-10), a project on `Microsoft.NET.Sdk` whose one file
+has an unused `using`, a redundant qualifier, a redundant cast, a redundant `Math.Abs` and an unused
+private method got one warning from `dotnet build` and the same one from jb: IDE0051.
 
 ### A5
 
