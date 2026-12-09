@@ -77,6 +77,29 @@ specified` on the packages the SDK injects as `GlobalPackageReference`, which on
 `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every project, `Microsoft.Sbom.Targets` in packable
 projects (unless `GenerateSBOM` is `false`), and `AwesomeAssertions.Analyzers` in test projects.
 
+## The rule set, with or without the SDK
+
+`src/Config/Rules.props` and the `.editorconfig` files beside it decide what the compiler, the .NET
+analyzers and Rider (`jb inspectcode`) report as a warning. A rule is on, with the text edit that
+fixes it named above it, or off, with the reason; the set has no suggestions. Rules that catch
+defects or move code toward exhaustive matching, immutability and static functions are on; naming,
+formatting, API-design conventions and other cosmetic or house-style rules are off. Where the build
+reports a concern, Rider's inspection for it is off. [docs/specs/shared-rule-set.md](docs/specs/shared-rule-set.md)
+has the curation and the measurements.
+
+Projects on this SDK have the set. A repository that does not use the SDK gets the set, and nothing
+else of the SDK, by referencing the package (4.2.0 or later):
+
+```xml
+<!-- Directory.Packages.props -->
+<ItemGroup>
+  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.0" />
+</ItemGroup>
+```
+
+To deviate, set the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set
+in the build and in Rider.
+
 ## Moving to 4.0
 
 4.0 moves the version truth to .NET 11: .NET SDK 11.0.100, Roslyn 5.12.0, ANcpLua.Analyzers 3.0.0,
@@ -101,7 +124,7 @@ together. Finish that PR on its branch:
      `[with(StringComparer.Ordinal), "a"]`. A `Dictionary` takes `with(...)` only with no elements
      (`CS9215` otherwise), so fill it after creating it. `dotnet format style --diagnostics IDE0028`
      applies the fix.
-   - New .NET 11 CA rules ship as suggestions (see `src/Config/Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig`).
+   - CA rules are on or off one by one (see `src/Config/Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` and "The rule set" above); a rule that a later SDK adds stays off until it is decided.
    - Analyzer or generator projects that compile against Roslyn 5.12 get `ITypeSymbol.IsUnion`,
      `IsClosed`, `GetClosedDerivedTypeInfo` and `UnionCaseTypes` as stable APIs; drop
      `RSEXPERIMENTAL006` suppressions and `LanguageVersion.Preview` workarounds for C# 15.

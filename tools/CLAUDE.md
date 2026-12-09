@@ -32,6 +32,12 @@ dotnet run --project tools/ConfigFilesGenerator
 - `src/Config/Analyzer.*.editorconfig` - All analyzer rule IDs for explicit severity control
 - `src/Config/BannedSymbols.*.txt` - Banned symbols from library public API surfaces
 
+The generator keeps the severity and the comment lines a rule already has. In the curated files of the
+shared rule set (`Compiler.editorconfig` and `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig`)
+it writes a rule it sees for the first time as `none` with `# Off: Not curated yet`, so no rule turns on
+without a decision (`docs/specs/shared-rule-set.md`). For other analyzer packages a new rule keeps its
+authors' default severity.
+
 ## When to Run Each Tool
 
 | Tool                 | Run When                                                    |

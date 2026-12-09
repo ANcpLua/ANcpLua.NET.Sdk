@@ -31,8 +31,8 @@ The first three are consumed via `msbuild-sdks` in a consumer's `global.json`.
 
 This repo **does not build with its own SDK** — that would be a bootstrap cycle. The repo's
 own projects use plain `Microsoft.NET.Sdk` and only *dogfood* the shipped editorconfigs:
-`Directory.Build.props` injects `src/Config/*.editorconfig` via `<EditorConfigFiles>` (see
-`EnableEditorConfigDogfooding`). Consequence: **`dotnet build` does not exercise the SDK's
+`Directory.Build.props` imports `src/Config/Rules.props`, the shared rule set (see
+`EnableEditorConfigDogfooding` and "Shared rule set" below). Consequence: **`dotnet build` does not exercise the SDK's
 import chain** — the test suite does, by packing the SDK and building throwaway sample
 projects against it (see Testing below).
 
@@ -112,13 +112,35 @@ Set in `src/Build/Common/Common.props` (for consumers) and mirrored in `Director
 | `Nullable` | `enable` | |
 | `ImplicitUsings` | `enable` | |
 | `Deterministic` | `true` | reproducible builds |
-| `EnableNETAnalyzers` | `true` | |
-| `AnalysisLevel` | `latest-all` | |
+| `EnableNETAnalyzers` | `true` | set by `src/Config/Rules.props`, as the next three |
+| `AnalysisLevel` | `latest` | |
+| `AnalysisMode` | `None` | a CA rule is on only where the rule set says so |
+| `EnforceCodeStyleInBuild` | `true` | in every configuration, so a Debug build and CI report the same |
 | `TreatWarningsAsErrors` | `true` | **only** in CI (`ContinuousIntegrationBuild`) or `Release` |
-| `EnforceCodeStyleInBuild` | `true` | same CI/Release gate |
 | `NuGetAudit` | `true`, mode `all`, level `low` | audit warnings become errors in CI/Release |
 | `ManagePackageVersionsCentrally` | `true` | **CPM is mandatory** (see below) |
 | `CentralPackageTransitivePinningEnabled` | `true` | |
+
+## Shared rule set
+
+`src/Config/Rules.props` and the global AnalyzerConfig files beside it decide what the compiler, the
+.NET analyzers and Rider report as a warning. `docs/specs/shared-rule-set.md` has the curation, its
+reasons and the measurements (2026-12-09); read it before changing a severity.
+
+- A rule has two states: `warning` or `error` with a `# Fix:` line that names the text edit, or `none`
+  with an `# Off:` line that names the reason. `RuleSetTests` fails on a line without one, on a key set
+  in two files, and on a Rider inspection from `tests/ANcpLua.Sdk.Tests/RuleSet/jb-inspections.tsv`
+  that `Rider.editorconfig` does not decide.
+- Where the compiler or an SDK analyzer reports a concern, Rider's inspection for it is `none`: the
+  build reaches every agent, CI run and language server, and jb reported 11 of the 19 analyzer rules
+  the build reported on a probe (2026-12-09, jb 2026.3.1).
+- SDK consumers get the set through `Common.props`. A project on `Microsoft.NET.Sdk` gets it, and
+  nothing else, through a `PackageReference` to `ANcpLua.NET.Sdk`
+  (`src/Build/Package/ANcpLua.NET.Sdk.props`, packed as `build/ANcpLua.NET.Sdk.props`).
+- `tools/ConfigFilesGenerator` writes a CA or IDE rule it sees for the first time as `none` with
+  "Not curated yet"; analyzer packages outside the curated families keep their authors' severities.
+- After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
+  the command) and decide what `RuleSetTests` then names.
 
 ## Central Package Management is mandatory
 
@@ -217,8 +239,9 @@ src/
     Common/        # Version.props (truth), Common.props/.targets, GlobalPackages.props,
                    #   SourceGenerators.targets, Tests.targets, Npm.targets, CI detection
     Enforcement/   # Enforcement.props (banned pkgs), Determinism…, VersionEnforcement.targets
-  Config/          # FLAT since v3.3.0: Analyzer.*.editorconfig, *.editorconfig style files,
-                   #   BannedSymbols*.txt, default.runsettings   (GENERATED — see tools/)
+  Config/          # FLAT since v3.3.0: Rules.props (the shared rule set's entry), Rider.editorconfig,
+                   #   Analyzer.*.editorconfig, *.editorconfig style files, BannedSymbols*.txt,
+                   #   default.runsettings   (Analyzer.* and Compiler are GENERATED — see tools/)
   Sdk/<variant>/   # GENERATED Sdk.props/Sdk.targets entry points (see tools/SdkGenerator)
 tests/ANcpLua.Sdk.Tests/   # SDK behavior tests (pack SDK → build sample projects → assert)
 tools/             # SdkGenerator, ConfigFilesGenerator (standalone exes, net11.0, not packed)

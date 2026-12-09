@@ -1,195 +1,294 @@
-# Highest precedence among the base/non-flavor SDK globals.
-# Per-flavor overlays (e.g. ANcpLua.NET.Sdk.Web=60, .SingleFileApp=61) sit above this.
-# EditorConfig spec: comments must be on their own line, never trailing a value.
+# The shared rule set: compiler diagnostics and the code-style (IDE) rules that the SDK's analyzers
+# report in a build (docs/specs/shared-rule-set.md). Each rule is 'warning' or 'error' with its text
+# fix, or 'none' with the reason. The remaining IDE rules are in Compiler.editorconfig, which
+# tools/ConfigFilesGenerator keeps complete; no rule id is set in two files.
 is_global = true
 global_level = 50
 
-# Remove this or Me qualification
-dotnet_diagnostic.IDE0003.severity = suggestion
+# ---- Compiler ----
+# The compiler owns its warnings at their default severities; Rider's copies follow these keys.
+# Exhaustive matching fails every build, so a case added to an enum, a union or a closed hierarchy
+# shows up at each switch expression that misses it.
 
-# Remove unnecessary import
-dotnet_diagnostic.IDE0005.severity = suggestion
+# CS8509: The switch expression does not handle all possible values of its input type
+# Fix: add the missing arms.
+dotnet_diagnostic.CS8509.severity = error
 
-# use var instead of explicit type
-dotnet_diagnostic.IDE0007.severity = suggestion
+# CS8655: The switch expression does not handle some null inputs
+# Fix: add a null arm, or make the input non-nullable.
+dotnet_diagnostic.CS8655.severity = error
 
-# Add missing cases
-dotnet_diagnostic.IDE0010.severity = silent
+# CS8846: The switch expression does not handle all possible values of its input type (a 'when' clause may match)
+# Fix: add an arm without a 'when' clause for the remaining values.
+dotnet_diagnostic.CS8846.severity = error
 
-# Use throw expression
-dotnet_diagnostic.IDE0016.severity = silent
+# CS1591: Missing XML comment for publicly visible type or member
+# Off: Convention check; the code it reports has no defect.
+dotnet_diagnostic.CS1591.severity = none
 
-# Use object initializers
-dotnet_diagnostic.IDE0017.severity = suggestion
+# CS1573: Parameter has no matching param tag in the XML comment
+# Off: Convention check; the code it reports has no defect.
+dotnet_diagnostic.CS1573.severity = none
 
-# Inline variable declaration
-dotnet_diagnostic.IDE0018.severity = suggestion
+# CS1712: Type parameter has no matching typeparam tag in the XML comment
+# Off: Convention check; the code it reports has no defect.
+dotnet_diagnostic.CS1712.severity = none
 
-# Use pattern matching to avoid as followed by a null check
-dotnet_diagnostic.IDE0019.severity = suggestion
+# ---- Code style (IDE) ----
 
-# Use pattern matching to avoid is check followed by a cast (with variable)
-dotnet_diagnostic.IDE0020.severity = suggestion
+# IDE0003: Remove 'this' qualification
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0003.severity = none
 
-# Use expression body for constructor
-dotnet_diagnostic.IDE0021.severity = silent
+# IDE0005: Remove unnecessary using directives
+# Off: Cosmetic, and the build reports it only with GenerateDocumentationFile; cleanup removes unused usings.
+dotnet_diagnostic.IDE0005.severity = none
 
-# Use expression body for method
-dotnet_diagnostic.IDE0022.severity = silent
+# IDE0007: Use 'var' instead of explicit type
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0007.severity = none
 
-# Use expression body for conversion operators
-dotnet_diagnostic.IDE0023.severity = silent
+# IDE0010: Add missing cases to switch statement
+# Off: Exhaustive matching is owned by the compiler (CS8509, CS8655, CS8846 as errors) and, for unions, by ANcpLua.Fprog.Analyzers.
+dotnet_diagnostic.IDE0010.severity = none
 
-# Use expression body for operators
-dotnet_diagnostic.IDE0024.severity = silent
+# IDE0011: Add braces
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0011.severity = none
 
-# Use expression body for properties
-dotnet_diagnostic.IDE0025.severity = silent
+# IDE0016: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0016.severity = none
 
-# Use expression body for indexers
-dotnet_diagnostic.IDE0026.severity = silent
+# IDE0017: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0017.severity = none
 
-# Use expression body for accessors
-dotnet_diagnostic.IDE0027.severity = silent
+# IDE0018: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0018.severity = none
 
-# Use collection initializers
-dotnet_diagnostic.IDE0028.severity = suggestion
+# IDE0019: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0019.severity = none
 
-# Null check can be simplified (ternary conditional check)
-dotnet_diagnostic.IDE0029.severity = suggestion
+# IDE0020: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0020.severity = none
 
-# Null check can be simplified (nullable ternary conditional check)
-dotnet_diagnostic.IDE0030.severity = suggestion
+# IDE0021: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0021.severity = none
 
-# Use null propagation
-dotnet_diagnostic.IDE0031.severity = suggestion
+# IDE0022: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0022.severity = none
 
-# Use explicitly provided tuple name
-dotnet_diagnostic.IDE0033.severity = warning
+# IDE0023: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0023.severity = none
 
-# Use auto-implemented property
-dotnet_diagnostic.IDE0032.severity = suggestion
+# IDE0024: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0024.severity = none
 
-# Simplify 'default' expression
-dotnet_diagnostic.IDE0034.severity = suggestion
+# IDE0025: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0025.severity = none
 
-# Remove unreachable code
-dotnet_diagnostic.IDE0035.severity = warning
+# IDE0026: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0026.severity = none
 
-# Use inferred member name
-dotnet_diagnostic.IDE0037.severity = silent
+# IDE0027: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0027.severity = none
 
-# Use pattern matching to avoid is check followed by a cast (without variable)
-dotnet_diagnostic.IDE0038.severity = suggestion
+# IDE0028: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0028.severity = none
 
-# Use local function instead of lambda
-dotnet_diagnostic.IDE0039.severity = silent
+# IDE0029: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0029.severity = none
 
-# Add accessibility modifiers
-dotnet_diagnostic.IDE0040.severity = warning
+# IDE0030: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0030.severity = none
 
-# Deconstruct variable declaration
-dotnet_diagnostic.IDE0042.severity = suggestion
+# IDE0031: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0031.severity = none
 
-# Add readonly modifier
+# IDE0032: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0032.severity = none
+
+# IDE0033: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0033.severity = none
+
+# IDE0034: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0034.severity = none
+
+# IDE0035: Off: Owned by the compiler (CS0162).
+# Off: Owned by the compiler (CS0162).
+dotnet_diagnostic.IDE0035.severity = none
+
+# IDE0037: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0037.severity = none
+
+# IDE0038: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0038.severity = none
+
+# IDE0039: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0039.severity = none
+
+# IDE0040: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0040.severity = none
+
+# IDE0042: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0042.severity = none
+
+# IDE0044: Fix: add 'readonly' to the field.
+# Fix: add 'readonly' to the field.
 dotnet_diagnostic.IDE0044.severity = warning
 
-# 'if' statement can be simplified
-dotnet_diagnostic.IDE0045.severity = silent
-dotnet_diagnostic.IDE0046.severity = silent
+# IDE0045: Use conditional expression for assignment
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0045.severity = none
 
-# Parentheses can be removed
-dotnet_diagnostic.IDE0047.severity = suggestion
+# IDE0046: Use conditional expression for return
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0046.severity = none
 
-# Use language keywords instead of framework type names for type references
-dotnet_diagnostic.IDE0049.severity = warning
+# IDE0047: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0047.severity = none
 
-# Remove unused private member
+# IDE0049: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0049.severity = none
+
+# IDE0051: Fix: delete the unused member.
+# Fix: delete the unused member.
 dotnet_diagnostic.IDE0051.severity = warning
 
-# Remove unread private member
+# IDE0052: Fix: delete the member and the assignments to it, or read it where it was meant to be read.
+# Fix: delete the member and the assignments to it, or read it where it was meant to be read.
 dotnet_diagnostic.IDE0052.severity = warning
 
-# Use index operator
-dotnet_diagnostic.IDE0056.severity = suggestion
+# IDE0056: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0056.severity = none
 
-# Use range operator
-dotnet_diagnostic.IDE0057.severity = suggestion
+# IDE0057: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0057.severity = none
 
-# Remove unnecessary value assignment
+# IDE0059: Remove unnecessary value assignment
+# Fix: remove the assignment or use the value; write '_ =' for a call whose result is dropped on purpose.
 dotnet_diagnostic.IDE0059.severity = warning
 csharp_style_unused_value_assignment_preference = discard_variable
 
-# Remove unused parameter
+# IDE0060: Fix: remove the parameter and its argument at every call site (the compiler names a missed call); where a delegate, an interface or a caller by reflection fixes the signature, name the parameter '_'.
+# Fix: remove the parameter and its argument at every call site (the compiler names a missed call); where a delegate, an interface or a caller by reflection fixes the signature, name the parameter '_'.
 dotnet_diagnostic.IDE0060.severity = warning
 
-# Use expression body for local functions
-dotnet_diagnostic.IDE0061.severity = silent
+# IDE0061: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0061.severity = none
 
-# Make local function static
-dotnet_diagnostic.IDE0062.severity = suggestion
+# IDE0062: Fix: add 'static' to the local function and pass what it captured as parameters.
+# Fix: add 'static' to the local function and pass what it captured as parameters.
+dotnet_diagnostic.IDE0062.severity = warning
 
-# 'using' directive placement — preference in CodingStyle.editorconfig is
-# outside_namespace. Kept silent so the IDE hint stays quiet on legacy files;
-# explicit "Reformat Code" / "Code Cleanup" still honors the preference.
-dotnet_diagnostic.IDE0065.severity = silent
+# IDE0065: 'using' directive placement
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0065.severity = none
 
-# Use switch expression
-dotnet_diagnostic.IDE0066.severity = silent
+# IDE0066: Fix: rewrite the switch statement as a switch expression, which the compiler checks for missing cases.
+# Fix: rewrite the switch statement as a switch expression, which the compiler checks for missing cases.
+dotnet_diagnostic.IDE0066.severity = warning
 
-# Populate switch
-dotnet_diagnostic.IDE0072.severity = silent
+# IDE0072: Add missing cases to switch expression
+# Off: Exhaustive matching is owned by the compiler (CS8509, CS8655, CS8846 as errors) and, for unions, by ANcpLua.Fprog.Analyzers.
+dotnet_diagnostic.IDE0072.severity = none
 
-# Use pattern matching
-dotnet_diagnostic.IDE0078.severity = suggestion
+# IDE0078: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0078.severity = none
 
-# Prefer null check over type check
-dotnet_diagnostic.IDE0150.severity = suggestion
+# IDE0130: Namespace does not match folder structure
+# Off: Convention check; the code it reports has no defect.
+dotnet_diagnostic.IDE0130.severity = none
 
-# Namespace declaration preferences
-dotnet_diagnostic.IDE0161.severity = silent
+# IDE0150: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0150.severity = none
 
-# Braces when multiline
-dotnet_diagnostic.IDE0011.severity = silent
+# IDE0161: Use file-scoped namespace
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0161.severity = none
 
-# Lambda expression can be removed
-dotnet_diagnostic.IDE0200.severity = suggestion
+# IDE0200: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0200.severity = none
 
-# Convert to top-level statements — AOT/R2R entry points legitimately use Program.Main
-dotnet_diagnostic.IDE0210.severity = silent
+# IDE0210: Convert to top-level statements
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0210.severity = none
 
-# Add explicit cast in foreach loop
-dotnet_diagnostic.IDE0220.severity = suggestion
+# IDE0220: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0220.severity = none
 
-# Null check can be simplified
-dotnet_diagnostic.IDE0270.severity = silent
+# IDE0270: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0270.severity = none
 
-# Use primary constructor
-dotnet_diagnostic.IDE0290.severity = silent
+# IDE0290: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0290.severity = none
 
-# Collection initialization can be simplified
-dotnet_diagnostic.IDE0300.severity = suggestion
+# IDE0300: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0300.severity = none
 
-# Collection expression can be simplified
-dotnet_diagnostic.IDE0301.severity = suggestion
+# IDE0301: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0301.severity = none
 
-# Use collection expression for stackalloc
-dotnet_diagnostic.IDE0302.severity = suggestion
+# IDE0302: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0302.severity = none
 
-# Use collection expression for Create()
-dotnet_diagnostic.IDE0303.severity = suggestion
+# IDE0303: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0303.severity = none
 
-# Use collection expression for builder
-dotnet_diagnostic.IDE0304.severity = suggestion
+# IDE0304: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0304.severity = none
 
-# Use collection expression for fluent
-dotnet_diagnostic.IDE0305.severity = suggestion
+# IDE0305: Off: Style preference; cleanup applies it, nobody needs a warning for it.
+# Off: Style preference; cleanup applies it, nobody needs a warning for it.
+dotnet_diagnostic.IDE0305.severity = none
 
-# Remove unnecessary nullable warning suppression
+# IDE0370: Fix: delete the '!'.
+# Fix: delete the '!'.
 dotnet_diagnostic.IDE0370.severity = warning
 
-# Use conditional delegate call
-dotnet_diagnostic.IDE1005.severity = suggestion
+# IDE1005: Fix: call handler?.Invoke(...).
+# Fix: call handler?.Invoke(...).
+dotnet_diagnostic.IDE1005.severity = warning
 
-# Remove unnecessary value assignment
-dotnet_diagnostic.IDE1006.severity = warning
+# IDE1006: Naming rule violation
+# Off: Naming convention; its fix is a rename.
+dotnet_diagnostic.IDE1006.severity = none

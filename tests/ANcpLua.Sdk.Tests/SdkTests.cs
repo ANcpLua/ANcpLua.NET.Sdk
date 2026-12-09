@@ -29,6 +29,8 @@ public abstract class SdkTests(
         "EmbedAllSources",
         "EnableNETAnalyzers",
         "AnalysisLevel",
+        "AnalysisMode",
+        "EnforceCodeStyleInBuild",
         "EnablePackageValidation",
         "RollForward",
         "GenerateSBOM",
@@ -84,7 +86,9 @@ public abstract class SdkTests(
         result.ShouldHaveRecordedProperty("DebugType", "portable");
         result.ShouldHaveRecordedProperty("EmbedAllSources", "true");
         result.ShouldHaveRecordedProperty("EnableNETAnalyzers", "true");
-        result.ShouldHaveRecordedProperty("AnalysisLevel", "latest-all");
+        result.ShouldHaveRecordedProperty("AnalysisLevel", "latest");
+        result.ShouldHaveRecordedProperty("AnalysisMode", "None");
+        result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("EnablePackageValidation", "true");
         result.ShouldHaveRecordedProperty("RollForward", "LatestMajor");
     }
@@ -280,6 +284,21 @@ public abstract class SdkTests(
         Assert.True(result.HasError("RS0030"));
     }
 
+    // 'count' breaks the naming style for private fields, which the shared rule set no longer reports
+    // (docs/specs/shared-rule-set.md: a naming fix is a rename). 'Unused' is IDE0051, which it reports.
+    private const string UnusedMemberAndLowerCaseField = """
+        _ = "";
+
+        sealed class Sample(int a)
+        {
+            private readonly int count = a;
+
+            public int A() => count;
+
+            private static int Unused() => 1;
+        }
+        """;
+
     [Fact]
     public async Task Build_WhenTreatWarningsAsErrorsIsFalse_ReportsIDEWarning()
     {
@@ -287,60 +306,32 @@ public abstract class SdkTests(
 
         var result = await project
             .WithProperty("TreatWarningsAsErrors", "false")
-            .AddSource("sample.cs", """
-                _ = "";
-
-                class Sample
-                {
-                    private readonly int field;
-
-                    public Sample(int a) => field = a;
-
-                    public int A() => field;
-                }
-                """)
+            .AddSource("sample.cs", UnusedMemberAndLowerCaseField)
             .BuildAsync(["--configuration", "Release"]);
 
-        Assert.True(result.HasWarning("IDE1006"));
+        Assert.True(result.HasWarning("IDE0051"));
     }
 
     [Fact]
-    public async Task Build_WhenNamingConventionIsInvalid_ReportsIDE1006()
+    public async Task Build_WhenRuleOfTheSetIsBroken_ReportsErrorInRelease()
     {
         await using var project = CreateProject();
 
         var result = await project
-            .AddSource("sample.cs", """
-                _ = "";
-
-                class Sample
-                {
-                    private readonly int field;
-
-                    public Sample(int a) => field = a;
-
-                    public int A() => field;
-                }
-                """)
+            .AddSource("sample.cs", UnusedMemberAndLowerCaseField)
             .BuildAsync(["--configuration", "Release"]);
 
-        Assert.True(result.HasError("IDE1006"));
+        Assert.True(result.HasError("IDE0051"));
     }
 
     [Fact]
-    public async Task Build_WhenNamingConventionIsValid_DoesNotReportIDE1006()
+    public async Task Build_WhenNamingConventionIsInvalid_DoesNotReportIDE1006()
     {
         await using var project = CreateProject();
 
         var result = await project
-            .AddSource("sample.cs", """
-                _ = "";
-
-                class Sample
-                {
-                    private int _field;
-                }
-                """)
+            .WithProperty("TreatWarningsAsErrors", "false")
+            .AddSource("sample.cs", UnusedMemberAndLowerCaseField)
             .BuildAsync(["--configuration", "Release"]);
 
         Assert.False(result.HasError("IDE1006"));
@@ -385,7 +376,7 @@ public abstract class SdkTests(
     }
 
     [Fact]
-    public async Task Build_WhenRunInDebugWithLocalEditorConfig_DoesNotEnforceCodeStyle()
+    public async Task Build_WhenRunInDebugWithLocalEditorConfig_EnforcesCodeStyle()
     {
         await using var project = CreateProject();
 
@@ -417,7 +408,8 @@ public abstract class SdkTests(
                 """)
             .BuildAsync(["--configuration", "Debug"]);
 
-        result.HasWarning("IDE0061").Should().BeFalse();
+        // The rule set enforces code style in every configuration, so a laptop's Debug build and CI agree.
+        result.HasWarning("IDE0061").Should().BeTrue();
         result.HasError().Should().BeFalse();
     }
 

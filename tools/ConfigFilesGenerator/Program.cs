@@ -21,6 +21,11 @@ using NuGet.Versioning;
 
 const int CompilerAnalyzerConfigGlobalLevel = 40;
 
+// Written above a rule of a curated file that the generator sees for the first time. The rule-set
+// tests fail on a severity line without a "# Fix:" or "# Off:" comment, so the line cannot be
+// switched on without naming its text fix.
+const string UncuratedRuleComment = "# Off: Not curated yet (docs/specs/shared-rule-set.md).";
+
 const string DefaultBannedSymbols = """
     # DateTime - use TimeProvider.System.GetUtcNow()
     P:System.DateTime.Now;Use TimeProvider.System.GetUtcNow() instead
@@ -81,6 +86,12 @@ const string DefaultBannedSymbols = """
     T:System.Tuple`7;Use System.ValueTuple`7
     T:System.Tuple`8;Use System.ValueTuple`8
     """;
+
+// Packages whose rules the shared rule set decides one by one.
+HashSet<string> curatedAnalyzerPackages = new(StringComparer.OrdinalIgnoreCase)
+{
+    "Microsoft.CodeAnalysis.NetAnalyzers",
+};
 
 var rootFolder = GetRootFolderPath();
 var msbuildProperties = LoadMsBuildProperties(rootFolder);
@@ -146,7 +157,7 @@ async Task GenerateEditorConfigForCompilerAnalyzers()
         sb.AppendLine("# global_level controls precedence across multiple global AnalyzerConfig files.");
         sb.AppendLine("# Keep distinct values to avoid equal-level conflicts (which are ignored).");
         sb.AppendLine("is_global = true");
-        sb.AppendLine($"global_level = {CompilerAnalyzerConfigGlobalLevel}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"global_level = {CompilerAnalyzerConfigGlobalLevel}");
 
         var currentConfiguration = GetConfiguration(configurationFilePath);
 
@@ -159,20 +170,22 @@ async Task GenerateEditorConfigForCompilerAnalyzers()
         foreach (var rule in rules.OrderBy(static rule => rule.Id))
         {
             var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
-            var severity = currentRuleConfiguration is not null
-                ? currentRuleConfiguration.Severity
-                : rule.DefaultEffectiveSeverity;
+            // The shared rule set is curated: a rule this file does not know yet stays off until
+            // someone decides it (docs/specs/shared-rule-set.md).
+            var severity = currentRuleConfiguration?.Severity;
 
-            sb.AppendLine($"# {rule.Id}: {rule.Title}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"# {rule.Id}: {rule.Title}");
             var helpLink = NormalizeHelpLink(rule.Url, rule.Id);
-            if (!string.IsNullOrEmpty(helpLink)) sb.AppendLine($"# Help link: {helpLink}");
-            sb.AppendLine($"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
+            if (!string.IsNullOrEmpty(helpLink)) sb.AppendLine(CultureInfo.InvariantCulture, $"# Help link: {helpLink}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
 
             if (currentRuleConfiguration?.Comments.Length > 0)
                 foreach (var comment in currentRuleConfiguration.Comments)
                     sb.AppendLine(comment);
+            else if (currentRuleConfiguration is null)
+                sb.AppendLine(UncuratedRuleComment);
 
-            sb.AppendLine($"dotnet_diagnostic.{rule.Id}.severity = {GetSeverity(severity)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"dotnet_diagnostic.{rule.Id}.severity = {GetSeverity(severity)}");
             sb.AppendLine();
         }
 
@@ -395,7 +408,7 @@ async Task GenerateEditorConfigForAnalyzers()
             sb.AppendLine("# global_level controls precedence across multiple global AnalyzerConfig files.");
             sb.AppendLine("# Keep distinct values to avoid equal-level conflicts (which are ignored).");
             sb.AppendLine("is_global = true");
-            sb.AppendLine($"global_level = {globalLevelsByPackageId[packageId]}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"global_level = {globalLevelsByPackageId[packageId]}");
 
             var currentConfiguration = GetConfiguration(configurationFilePath);
 
@@ -408,21 +421,27 @@ async Task GenerateEditorConfigForAnalyzers()
             foreach (var rule in rules.OrderBy(static rule => rule.Id))
             {
                 var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
+                // Curated packages: a new rule stays off until someone decides it. Other packages
+                // keep the severity their authors chose.
+                var isCurated = curatedAnalyzerPackages.Contains(packageId);
+                var isNewCuratedRule = isCurated && currentRuleConfiguration is null;
                 var severity = currentRuleConfiguration is not null
                     ? currentRuleConfiguration.Severity
-                    : rule.DefaultEffectiveSeverity;
+                    : isCurated ? null : rule.DefaultEffectiveSeverity;
 
-                sb.AppendLine($"# {rule.Id}: {rule.Title}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"# {rule.Id}: {rule.Title}");
                 var helpLink = NormalizeHelpLink(rule.Url, rule.Id);
-                if (!string.IsNullOrEmpty(helpLink)) sb.AppendLine($"# Help link: {helpLink}");
+                if (!string.IsNullOrEmpty(helpLink)) sb.AppendLine(CultureInfo.InvariantCulture, $"# Help link: {helpLink}");
 
-                sb.AppendLine($"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
 
                 if (currentRuleConfiguration?.Comments.Length > 0)
                     foreach (var comment in currentRuleConfiguration.Comments)
                         sb.AppendLine(comment);
+                else if (isNewCuratedRule)
+                    sb.AppendLine(UncuratedRuleComment);
 
-                sb.AppendLine($"dotnet_diagnostic.{rule.Id}.severity = {GetSeverity(severity)}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"dotnet_diagnostic.{rule.Id}.severity = {GetSeverity(severity)}");
                 sb.AppendLine();
             }
 

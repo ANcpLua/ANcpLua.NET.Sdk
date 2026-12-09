@@ -34,6 +34,7 @@ result.ShouldSucceed();
 |----------------------------------|-------------------------------------------------------------------|
 | `Sdk110RootTests` / `Sdk110InnerTests` / `Sdk110DirectoryBuildPropsTests` | Core SDK features per import style |
 | `BannedApiTests`                 | BannedApiAnalyzers enforcement                                    |
+| `RuleSetTests`                   | The shared rule set: every Rider inspection decided, a fix or a reason on every rule, each key once, and the set reaching a project with and without the SDK (`docs/specs/shared-rule-set.md`) |
 | `MtpDetectionTests`              | Microsoft Testing Platform auto-detection                         |
 | `SourceGeneratorDefaultsTests`   | Auto-pin Microsoft.CodeAnalysis.CSharp for generators             |
 

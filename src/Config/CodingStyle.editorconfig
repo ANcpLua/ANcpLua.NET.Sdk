@@ -128,7 +128,5 @@ csharp_preserve_single_line_blocks = true
 csharp_preserve_single_line_statements = false
 
 csharp_prefer_static_local_function = true
-dotnet_code_quality_unused_parameters = all
-
-# IDE0130: Namespace does not match folder structure
-dotnet_diagnostic.IDE0130.severity = none
+# IDE0060 reports unused parameters of non-public members only: removing a public parameter breaks callers the build cannot see.
+dotnet_code_quality_unused_parameters = non_public

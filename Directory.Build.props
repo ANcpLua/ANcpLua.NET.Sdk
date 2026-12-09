@@ -15,12 +15,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
     <Deterministic Condition="'$(Deterministic)' == ''">true</Deterministic>
-    <EnableNETAnalyzers Condition="'$(EnableNETAnalyzers)' == ''">true</EnableNETAnalyzers>
-    <AnalysisLevel Condition="'$(AnalysisLevel)' == ''">latest-all</AnalysisLevel>
 
     <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == '' AND ('$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release')">true</MSBuildTreatWarningsAsErrors>
     <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == '' AND ('$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release')">true</TreatWarningsAsErrors>
-    <EnforceCodeStyleInBuild Condition="'$(EnforceCodeStyleInBuild)' == '' AND ('$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release')">true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
   <!--
@@ -34,16 +31,13 @@
   </PropertyGroup>
 
   <!--
-    This repo's own projects use Microsoft.NET.Sdk directly, not ANcpLua.NET.Sdk,
-    so the SDK's Common.props EditorConfigFiles injection doesn't run. Pull in
-    the canonical SDK-shipped editorconfigs so this repo eats its own dog food.
+    This repo's own projects use Microsoft.NET.Sdk directly, not ANcpLua.NET.Sdk, so the SDK's
+    Common.props does not run. They import the shared rule set from its source, the way a repository
+    without the SDK gets it from the package (docs/specs/shared-rule-set.md).
   -->
   <PropertyGroup>
     <EnableEditorConfigDogfooding Condition="'$(EnableEditorConfigDogfooding)' == ''">true</EnableEditorConfigDogfooding>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(EnableEditorConfigDogfooding)' == 'true'">
-    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)src\Config\*.editorconfig"
-                       Exclude="$(MSBuildThisFileDirectory)src\Config\ANcpLua.NET.Sdk*.editorconfig" />
-  </ItemGroup>
+  <Import Project="$(MSBuildThisFileDirectory)src\Config\Rules.props" Condition="'$(EnableEditorConfigDogfooding)' == 'true'" />
 </Project>

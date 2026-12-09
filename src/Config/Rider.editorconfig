@@ -1,0 +1,1378 @@
+# The shared rule set: Rider's own inspections (docs/specs/shared-rule-set.md).
+#
+# Every C# inspection that jb 2026.3.1 reports as a warning or an error by default has one line here:
+# 'warning' or 'error' with the text fix, or 'none' with the reason. Rider's suggestions and hints
+# keep their defaults; no gate counts them. Rider's copies of compiler warnings (CSharpWarnings::CS*,
+# *.Compiler) have no line: they follow dotnet_diagnostic.CS*.severity. Unity and Unreal inspections
+# have no line either.
+#
+# Rider and jb read these keys from a global AnalyzerConfig file that the project passes to the
+# compiler (probe of 2026-12-09, jb 2026.3.1). A key is 'resharper_' + the inspection id in snake
+# case + '_highlighting'. tests/ANcpLua.Sdk.Tests/RuleSetTests.cs checks this file against the
+# inspection list in tests/ANcpLua.Sdk.Tests/RuleSet/jb-inspections.tsv.
+is_global = true
+global_level = 16
+
+# AccessRightsInText: Cannot access symbol in text argument
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_access_rights_in_text_highlighting = none
+
+# AccessToDisposedClosure: Access to captured variable from anonymous method when the variable is disposed
+# Off: No text fix: on nami 12 of 12 findings were lambdas that an assertion runs before the using ends; only a suppression or a JetBrains annotation on a method the repository does not own silences them.
+resharper_access_to_disposed_closure_highlighting = none
+
+# AccessToForEachVariableInClosure: This code can have different behavior when compiled with different versions of compiler
+# Off: Owned by the compiler: since C# 5 each iteration has its own variable.
+resharper_access_to_for_each_variable_in_closure_highlighting = none
+
+# AccessToModifiedClosure: Access to captured variable from anonymous method when the variable is modified externally
+# Off: No text fix where the capture is meant: on nami 3 of 3 findings were flags a test sets on purpose after creating the lambda.
+resharper_access_to_modified_closure_highlighting = none
+
+# AccessToStaticMemberViaDerivedType: Access to a static member of a type via a derived type
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_access_to_static_member_via_derived_type_highlighting = none
+
+# AddressOfMarshalByRefObject: Captured field reference of a marshal-by-reference class may cause a runtime exception
+# Off: Owned by the compiler (CS0197).
+resharper_address_of_marshal_by_ref_object_highlighting = none
+
+# AllUnderscoreLocalParameterName: A name that consists of the '_' characters can be misleading for parameters that have usages, because such names are typically reserved f...
+# Off: Naming convention; its fix is a rename.
+resharper_all_underscore_local_parameter_name_highlighting = none
+
+# AnnotationConflictInHierarchy: There is base member that has conflicting nullness annotation
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_annotation_conflict_in_hierarchy_highlighting = none
+
+# AnnotationRedundancyAtValueType: Nullability attribute usage with declaration of void or value type does not affect code analysis
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_annotation_redundancy_at_value_type_highlighting = none
+
+# AnnotationRedundancyInHierarchy: There is base member that has the same nullness annotation
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_annotation_redundancy_in_hierarchy_highlighting = none
+
+# AssignmentInConditionalExpression: Assignment in conditional expression
+# Off: Owned by the compiler (CS0665).
+resharper_assignment_in_conditional_expression_highlighting = none
+
+# AssignmentInsteadOfDiscard: Reports expressions that look like discard patterns but actually assign a local variable with discard-like name '_'
+# Fix: write the discard '_', or give the variable a real name.
+resharper_assignment_instead_of_discard_highlighting = warning
+
+# AssignmentIsFullyDiscarded: The values of deconstructing assignment are all discarded and cannot be used in any execution path
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_assignment_is_fully_discarded_highlighting = none
+
+# AssignNullToNotNullAttribute: An expression that can have 'null' value is assigned to an entity marked with 'Value cannot be null' attribute
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_assign_null_to_not_null_attribute_highlighting = none
+
+# AsyncIteratorInvocationWithoutAwaitForeach: Because the result of asynchronous iterator call is not being iterated, execution of the current method continues before the call is comp...
+# Fix: iterate the result with 'await foreach'.
+resharper_async_iterator_invocation_without_await_foreach_highlighting = warning
+
+# AsyncVoidLambda: Check the usage of 'async' lambda expression
+# Fix: pass the lambda where a Func<Task> is expected, or catch every exception inside it.
+resharper_async_void_lambda_highlighting = warning
+
+# BadChildStatementIndent: Incorrect indent
+# Off: Formatting; MisleadingBodyLikeStatement reports the case that misleads.
+resharper_bad_child_statement_indent_highlighting = none
+
+# BaseMemberHasParams: Base member has 'params' parameter, but the overrider does not have it
+# Off: Convention check; the code it reports has no defect.
+resharper_base_member_has_params_highlighting = none
+
+# BaseMethodCallWithDefaultParameter: Call to base member with implicit default parameters
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_base_method_call_with_default_parameter_highlighting = none
+
+# BaseObjectEqualsIsObjectEquals: Call to base 'Equals(...)' method is resolved to 'Object.Equals', which is reference equality
+# Fix: compare the members instead of calling base.Equals.
+resharper_base_object_equals_is_object_equals_highlighting = warning
+
+# BaseObjectGetHashCodeCallInGetHashCode: Overridden GetHashCode calls base 'Object.GetHashCode()'
+# Fix: combine the members with HashCode.Combine instead of calling base.GetHashCode.
+resharper_base_object_get_hash_code_call_in_get_hash_code_highlighting = warning
+
+# BitwiseOperatorOnEnumWithoutFlags: Bitwise operation on enum that is not marked by the [Flags] attribute
+# Off: Convention check; the code it reports has no defect.
+resharper_bitwise_operator_on_enum_without_flags_highlighting = none
+
+# BothContextCallDeclaration.Global: Method is called from both CQRS contexts
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_both_context_call_declaration_global_highlighting = none
+
+# BothContextCallUsage.Global: Method is called from both CQRS contexts
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_both_context_call_usage_global_highlighting = none
+
+# ByRefArgumentIsVolatileField: Captured reference to 'volatile' field will not be treated as 'volatile'
+# Off: Owned by the compiler (CS0420).
+resharper_by_ref_argument_is_volatile_field_highlighting = none
+
+# CannotApplyEqualityOperatorToType: Type is marked by 'CannotApplyEqualityOperatorAttribute' attribute but it is compared using '==' or '!=' operators
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_cannot_apply_equality_operator_to_type_highlighting = none
+
+# CapturedPrimaryConstructorParameterIsMutable: Primary constructor parameter is captured and mutated by instance member(s), consider using explicit non-readonly field instead
+# Fix: declare a field, assign the parameter to it and mutate the field.
+resharper_captured_primary_constructor_parameter_is_mutable_highlighting = warning
+
+# CheckNamespace: Namespace in file does not have a form of 'project Default Namespace plus folder names in the path to the file'
+# Off: Convention check; the code it reports has no defect.
+resharper_check_namespace_highlighting = none
+
+# ClassCannotBeInstantiated: Remove 'sealed' modifier or make constructor public or internal
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_class_cannot_be_instantiated_highlighting = none
+
+# CollectionNeverQueried.Global: Elements are only added to the collection but never used
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_collection_never_queried_global_highlighting = none
+
+# CollectionNeverQueried.Local: Elements are only added to the collection but never used
+# Fix: read the collection where it was meant to be read, or delete it and the code that fills it.
+resharper_collection_never_queried_local_highlighting = warning
+
+# CollectionNeverUpdated.Global: New elements are never added to the collection
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_collection_never_updated_global_highlighting = none
+
+# CollectionNeverUpdated.Local: New elements are never added to the collection
+# Fix: fill the collection, or delete it and the code that reads it.
+resharper_collection_never_updated_local_highlighting = warning
+
+# CommandInvasionDeclaration.Global: CQRS context intersection
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_command_invasion_declaration_global_highlighting = none
+
+# CommandInvasionUsage.Global: CQRS context intersection
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_command_invasion_usage_global_highlighting = none
+
+# CompareOfFloatsByEqualityOperator: Equality comparison of floating point numbers
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_compare_of_floats_by_equality_operator_highlighting = none
+
+# ConditionalAccessQualifierIsNonNullableAccordingToAPIContract: Conditional access qualifier expression is not null according to nullable reference types' annotations
+# Off: Trusts nullable annotations that input from outside the program can violate; deleting the check can turn a handled case into an exception.
+resharper_conditional_access_qualifier_is_non_nullable_according_to_api_contract_highlighting = none
+
+# ConditionalTernaryEqualBranch: '?:' expression has identical true and false branches
+# Fix: correct one branch, or replace the expression by the one value.
+resharper_conditional_ternary_equal_branch_highlighting = warning
+
+# ConditionIsAlwaysTrueOrFalse: Value of a boolean expression is always the same at this point
+# Fix: delete the condition that is always true or always false, together with the branch that cannot run.
+resharper_condition_is_always_true_or_false_highlighting = warning
+
+# ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract: Expression is always 'true' or 'false' according to nullable reference types' annotations
+# Off: Trusts nullable annotations that input from outside the program can violate; deleting the check can turn a handled case into an exception.
+resharper_condition_is_always_true_or_false_according_to_nullable_api_contract_highlighting = none
+
+# ConflictCqrsAttribute: CQRS entity is annotated with conflicting attribute
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_conflict_cqrs_attribute_highlighting = none
+
+# ConfusingCharAsArrayLength: Char is possibly unintentionally used as an array size
+# Fix: pass the intended length as an int.
+resharper_confusing_char_as_array_length_highlighting = warning
+
+# ConfusingCharAsIndex: Char is possibly unintentionally used as an index
+# Fix: pass the intended index as an int.
+resharper_confusing_char_as_index_highlighting = warning
+
+# ConfusingCharAsIntegerInConstructor: Char is possibly unintentionally used as integer
+# Fix: pass a string, or the intended int.
+resharper_confusing_char_as_integer_in_constructor_highlighting = warning
+
+# ConstantConditionalAccessQualifier: Conditional access qualifier expression is known to be null or not null
+# Fix: replace '?.' by '.', or delete the access that never runs.
+resharper_constant_conditional_access_qualifier_highlighting = warning
+
+# ConstantNullCoalescingCondition: Operand of '??' expression condition is known to be null or not null
+# Fix: delete the '??' and the operand that is never used.
+resharper_constant_null_coalescing_condition_highlighting = warning
+
+# ConstructorInitializerLoop: Possible cyclic constructor call
+# Fix: break the cycle: make one constructor do the work instead of calling the next.
+resharper_constructor_initializer_loop_highlighting = warning
+
+# ConstructorWithMustDisposeResourceAttributeBaseIsNotAnnotated: [MustDisposeResource] annotation is not inherited from the base constructor
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_constructor_with_must_dispose_resource_attribute_base_is_not_annotated_highlighting = none
+
+# ContainerAnnotationRedundancy: Container nullability attribute usage with declaration of non-container type does not affect code analysis
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_container_annotation_redundancy_highlighting = none
+
+# ContractAnnotationNotParsed: Input string in ContractAnnotation attribute could not be parsed
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_contract_annotation_not_parsed_highlighting = none
+
+# ConvertTypeCheckPatternToNullCheck: The source expression is always of pattern's type, matches on all non-null values
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_convert_type_check_pattern_to_null_check_highlighting = none
+
+# ConvertTypeCheckToNullCheck: The expression of 'is' operator matches the provided type on any non-null value
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_convert_type_check_to_null_check_highlighting = none
+
+# CoVariantArrayConversion: Co-variant conversion of array could cause run-time exceptions
+# Fix: pass an array of the exact element type, or take IReadOnlyList<T>.
+resharper_co_variant_array_conversion_highlighting = warning
+
+# CqrsDebug: CqrsDebug
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_cqrs_debug_highlighting = none
+
+# CqrsNamingRecommendation: CQRS entities that follow the naming convention can be identified without relying on attributes
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_cqrs_naming_recommendation_highlighting = none
+
+# DefaultStringComparerUsage: String sorting methods and sorted collections compare strings with 'Comparer .Default', which is culture-sensitive
+# Fix: pass StringComparer.Ordinal (or the comparer that is meant) to the sort or the sorted collection.
+resharper_default_string_comparer_usage_highlighting = warning
+
+# DefaultStructEqualityIsUsed.Global: Default implementations of the 'Equals' and 'GetHashCode' methods of a struct are based on reflection and perform poorly
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_default_struct_equality_is_used_global_highlighting = none
+
+# DefaultStructEqualityIsUsed.Local: Default implementations of the 'Equals' and 'GetHashCode' methods of a struct are based on reflection and perform poorly
+# Off: Performance preference; no defect, and a measured hot path decides better than a blanket rule.
+resharper_default_struct_equality_is_used_local_highlighting = none
+
+# DefaultValueAttributeForOptionalParameter: Possibly misleading 'DefaultValueAttribute' usage to define optional parameter value
+# Off: Convention check; the code it reports has no defect.
+resharper_default_value_attribute_for_optional_parameter_highlighting = none
+
+# DisposeOnUsingVariable: Do not dispose a variable captured by the 'using' statement because its disposed state may not be obvious elsewhere
+# Fix: remove the explicit Dispose call; the using disposes the variable.
+resharper_dispose_on_using_variable_highlighting = warning
+
+# DuplicatedStatements: Remove statements from conditional branches or 'switch' cases if an identical sequence is executed afterward
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_duplicated_statements_highlighting = none
+
+# DuplicateItemInLoggerTemplate: Items in a structured log message should not be duplicated or differ only in case, because this can cause issues during processing
+# Fix: give each placeholder its own name.
+resharper_duplicate_item_in_logger_template_highlighting = warning
+
+# DuplicateKeyCollectionInitialization: A dictionary or a set may only contain one element with a given key
+# Off: Owned by CA2244.
+resharper_duplicate_key_collection_initialization_highlighting = none
+
+# EmptyConstructor: Empty public constructor declaration with no parameters is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_empty_constructor_highlighting = none
+
+# EmptyDestructor: Empty finalizer declaration is redundant
+# Off: Owned by CA1821.
+resharper_empty_destructor_highlighting = none
+
+# EmptyExtensionBlock: The extension block is empty and can be safely removed
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_empty_extension_block_highlighting = none
+
+# EmptyForStatement: Empty 'for' loop is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_empty_for_statement_highlighting = none
+
+# EmptyGeneralCatchClause: A catch clause that catches System.Exception and has an empty body
+# Fix: handle or log the exception, or catch the one type that is expected.
+resharper_empty_general_catch_clause_highlighting = warning
+
+# EmptyNamespace: Empty namespace declaration is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_empty_namespace_highlighting = none
+
+# EmptyStatement: Empty statement is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_empty_statement_highlighting = none
+
+# EntityNameCapturedOnly.Global: Local variable/parameter is only used to capture its name via 'nameof' expression
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_entity_name_captured_only_global_highlighting = none
+
+# EntityNameCapturedOnly.Local: Local variable/parameter is only used to capture its name via 'nameof' expression
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_entity_name_captured_only_local_highlighting = none
+
+# EnumerableSumInExplicitUncheckedContext: 'Enumerable.Sum' invocation in explicit unchecked context
+# Fix: sum in a loop inside the 'unchecked' block; Enumerable.Sum throws on overflow in every context.
+resharper_enumerable_sum_in_explicit_unchecked_context_highlighting = warning
+
+# EnumUnderlyingTypeIsInt: 'int' is default underlying type of enum, so it is not necessary to specify it explicitly
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_enum_underlying_type_is_int_highlighting = none
+
+# EqualExpressionComparison: Comparing similar expressions for equality is usually redundant
+# Fix: compare with the operand that was meant.
+resharper_equal_expression_comparison_highlighting = warning
+
+# EventNeverInvoked: Event never invoked
+# Off: Owned by the compiler (CS0067).
+resharper_event_never_invoked_highlighting = none
+
+# EventUnsubscriptionViaAnonymousDelegate: Event unsubscription via anonymous delegate is meaningless
+# Fix: keep the handler in a field or local and unsubscribe that.
+resharper_event_unsubscription_via_anonymous_delegate_highlighting = warning
+
+# ExplicitCallerInfoArgument: Compiler generates correct value for parameters marked with [CallerMemberName], [CallerFilePath], [CallerLineNumber], or [CallerArgumentE...
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_explicit_caller_info_argument_highlighting = none
+
+# ExpressionIsAlwaysNull: The expression is always evaluated to 'null' at this point
+# Fix: use the value that was meant, or delete the code that depends on the expression.
+resharper_expression_is_always_null_highlighting = warning
+
+# FieldHidesInterfacePropertyWithDefaultImplementation: Property with the same name and default implementation exists in an implemented interface
+# Fix: implement the interface property, or rename the field.
+resharper_field_hides_interface_property_with_default_implementation_highlighting = warning
+
+# FormatSpecifierCapturesRightBraces: In .NET Framework, a format specifier captures closing braces '}' greedily, even when they are escaped using double braces '}}'
+# Off: .NET Framework behaviour; the set targets .NET.
+resharper_format_specifier_captures_right_braces_highlighting = none
+
+# FormatStringProblem: Format string syntax errors (unescaped braces, invalid indices/alignments, unused arguments etc.) and other formatting method invocation ...
+# Off: Owned by CA2241.
+resharper_format_string_problem_highlighting = none
+
+# ForStatementConditionIsTrue: 'true' is redundant as 'for'-statement condition, and it can be safely omitted
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_for_statement_condition_is_true_highlighting = none
+
+# FunctionNeverReturns: Function does not reach its end or a 'return' statement by any of possible execution paths
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_function_never_returns_highlighting = none
+
+# FunctionRecursiveOnAllPaths: Function or type initialization is recursive on all execution paths
+# Fix: add the path that returns without recursing, or call the overload that was meant.
+resharper_function_recursive_on_all_paths_highlighting = warning
+
+# GCSuppressFinalizeForTypeWithoutDestructor: 'GC.SuppressFinalize' is invoked for type without destructor
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_gc_suppress_finalize_for_type_without_destructor_highlighting = none
+
+# GenericEnumeratorNotDisposed: To avoid resource leaks, when calling 'GetEnumerator' method manually, dispose of the resulting enumerator after usage
+# Fix: put the enumerator in a using declaration, or use 'foreach'.
+resharper_generic_enumerator_not_disposed_highlighting = warning
+
+# HeuristicUnreachableCode: Heuristically unreachable code detected
+# Fix: delete the unreachable code, or correct the condition that makes it unreachable.
+resharper_heuristic_unreachable_code_highlighting = warning
+
+# ImmutableArrayWithCollectionInitializer: Using a collection initializer with 'ImmutableArray ' causes a runtime exception
+# Fix: create the array with a collection expression or ImmutableArray.Create.
+resharper_immutable_array_with_collection_initializer_highlighting = error
+
+# InconsistentlySynchronizedField: The field is sometimes used inside synchronized block and sometimes used without synchronization
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_inconsistently_synchronized_field_highlighting = none
+
+# InconsistentNaming: Name doesn't match naming style defined for this kind of symbol
+# Off: Naming convention; its fix is a rename.
+resharper_inconsistent_naming_highlighting = none
+
+# InconsistentOrderOfLocks: The expression is used in several lock statements with inconsistent execution order, forming a cycle
+# Fix: take the locks in the same order everywhere.
+resharper_inconsistent_order_of_locks_highlighting = warning
+
+# IncorrectConstantExpectedAnnotation: The 'ConstantExpectedAttribute' is not applied correctly to the parameter
+# Off: Owned by CA1856.
+resharper_incorrect_constant_expected_annotation_highlighting = none
+
+# IndexingByInvalidRange: Indexing by invalid range may cause exceptions
+# Fix: correct the range bounds.
+resharper_indexing_by_invalid_range_highlighting = warning
+
+# InheritdocInvalidUsage: Usage of is invalid
+# Off: XML documentation; the compiler reports malformed comments (CS1570 to CS1587) where a project generates documentation.
+resharper_inheritdoc_invalid_usage_highlighting = none
+
+# InParameterWithMustDisposeResourceAttribute: Meaningless [MustDisposeResource] annotation for an input parameter
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_in_parameter_with_must_dispose_resource_attribute_highlighting = none
+
+# IntDivisionByZero: Division by zero in at least one execution path
+# Fix: guard the division, or correct the divisor.
+resharper_int_division_by_zero_highlighting = warning
+
+# InterpolatedStringExpressionIsNotIFormattable: Formatting is specified, but interpolated string expression is not IFormattable
+# Fix: remove the format specifier, or format the value before inserting it.
+resharper_interpolated_string_expression_is_not_i_formattable_highlighting = warning
+
+# IntVariableOverflow: Possible overflow
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_int_variable_overflow_highlighting = none
+
+# IntVariableOverflowInCheckedContext: Possible overflow in 'checked' context
+# Fix: widen the type, or correct the arithmetic.
+resharper_int_variable_overflow_in_checked_context_highlighting = warning
+
+# IntVariableOverflowInUncheckedContext: Possible overflow in 'unchecked' context
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_int_variable_overflow_in_unchecked_context_highlighting = none
+
+# InvalidXmlDocComment: Invalid XML documentation comment
+# Off: XML documentation; the compiler reports malformed comments (CS1570 to CS1587) where a project generates documentation.
+resharper_invalid_xml_doc_comment_highlighting = none
+
+# InvocationIsCultureSensitive: The call uses the current thread culture ('CultureInfo.CurrentCulture') to format, parse, or compare text
+# Off: Owned by CA1304, CA1305 and CA1311.
+resharper_invocation_is_culture_sensitive_highlighting = none
+
+# IsExpressionAlwaysFalse: The expression of 'is' operator is never of the provided type
+# Off: Owned by the compiler (CS0184).
+resharper_is_expression_always_false_highlighting = none
+
+# IsExpressionAlwaysTrue: The expression of 'is' operator is always of the provided type
+# Off: Owned by the compiler (CS0183).
+resharper_is_expression_always_true_highlighting = none
+
+# IteratorMethodResultIsIgnored: Return value of iterator is not used
+# Fix: enumerate the result, or delete the call.
+resharper_iterator_method_result_is_ignored_highlighting = warning
+
+# IteratorNeverReturns: Iterator function does not reach its end or a 'return' statement by any of possible execution paths
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_iterator_never_returns_highlighting = none
+
+# LambdaShouldNotCaptureContext: Lambda expression/anonymous method passed to parameter annotated by '[RequireStaticDelegate]' attribute must not have captures of the con...
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_lambda_should_not_capture_context_highlighting = none
+
+# LocalFunctionHidesMethod: Local function has the same name as a method and hides it
+# Off: Naming convention; its fix is a rename.
+resharper_local_function_hides_method_highlighting = none
+
+# LocalizableElement: You can move this element to a resource
+# Off: Convention check; the code it reports has no defect.
+resharper_localizable_element_highlighting = none
+
+# LocalVariableHidesMember: Local variable has the same name as a field/property and hides it
+# Off: Naming convention; its fix is a rename.
+resharper_local_variable_hides_member_highlighting = none
+
+# LocalVariableHidesPrimaryConstructorParameter: Local variable has the same name as a primary constructor parameter and hides it
+# Off: Naming convention; its fix is a rename.
+resharper_local_variable_hides_primary_constructor_parameter_highlighting = none
+
+# LoopVariableIsNeverChangedInsideLoop: Loop control variable is never changed inside loop
+# Fix: change the variable in the loop, or correct the condition.
+resharper_loop_variable_is_never_changed_inside_loop_highlighting = warning
+
+# MathAbsMethodIsRedundant: Math.Abs() method invocation can be removed
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_math_abs_method_is_redundant_highlighting = none
+
+# MathClampMinGreaterThanMax: Argument 'min' is always greater than argument 'max'
+# Fix: swap or correct the bounds.
+resharper_math_clamp_min_greater_than_max_highlighting = warning
+
+# MeaninglessDefaultParameterValue: 'DefaultParameterValueAttribute' must be used in conjunction with 'OptionalAttribute'
+# Off: Convention check; the code it reports has no defect.
+resharper_meaningless_default_parameter_value_highlighting = none
+
+# MemberHidesInterfaceMemberWithDefaultImplementation: Member with the same signature and default implementation exists in an implemented interface
+# Fix: implement the interface member explicitly, or rename the member.
+resharper_member_hides_interface_member_with_default_implementation_highlighting = warning
+
+# MemberHidesStaticFromOuterClass: Member hides static member from outer class
+# Off: Naming convention; its fix is a rename.
+resharper_member_hides_static_from_outer_class_highlighting = none
+
+# MemberInitializerValueIgnored: Member initializer value is ignored because the member is always initialized in all constructors
+# Fix: delete the initializer; every constructor overwrites it.
+resharper_member_initializer_value_ignored_highlighting = warning
+
+# MethodOverloadWithOptionalParameter: Method with optional or 'params' parameter is hidden by overload
+# Off: Convention check; the code it reports has no defect.
+resharper_method_overload_with_optional_parameter_highlighting = none
+
+# MisleadingBodyLikeStatement: Previous statement's body can be overlooked and the next statement can be read as it's body
+# Fix: put braces around the body that is meant, or fix the indentation of the next statement.
+resharper_misleading_body_like_statement_highlighting = warning
+
+# MultipleCqrsEntity: CQRS entity cannot be identified because there are conflicts between its name, implemented interfaces, or attributes
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_multiple_cqrs_entity_highlighting = none
+
+# MultipleNullableAttributesUsage: It is incorrect to use [NotNull] and [CanBeNull] simultaneously
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_multiple_nullable_attributes_usage_highlighting = none
+
+# MultipleOrderBy: Multiple sequential 'OrderBy' invocation is meaningless, probably 'ThenBy' is implied
+# Fix: replace the second OrderBy with ThenBy.
+resharper_multiple_order_by_highlighting = warning
+
+# MultipleResolveCandidatesInText: Ambiguous symbols in text argument
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_multiple_resolve_candidates_in_text_highlighting = none
+
+# MustUseReturnValue: Return value of method annotated with [{0}] attribute is not used
+# Off: Owned by CA1806.
+resharper_must_use_return_value_highlighting = none
+
+# NegativeIndex: 'System.Index' requires a non-negative argument
+# Fix: pass a non-negative index.
+resharper_negative_index_highlighting = warning
+
+# NonAtomicCompoundOperator: Suspicious 'volatile' field usage
+# Fix: use Interlocked for the update.
+resharper_non_atomic_compound_operator_highlighting = warning
+
+# NonConstantEqualityExpressionHasConstantResult: According to values of the bit masks, expression result will always be the same
+# Fix: correct the mask or the value it is compared with.
+resharper_non_constant_equality_expression_has_constant_result_highlighting = warning
+
+# NonParsableElement: Part of the code cannot be parsed because of deep nesting
+# Off: Reports a limit of the engine; no edit at the location fixes it.
+resharper_non_parsable_element_highlighting = none
+
+# NonReadonlyMemberInGetHashCode: Non-readonly field or auto-property referenced in 'GetHashCode()'
+# Fix: make the member readonly or init-only, or leave it out of the hash.
+resharper_non_readonly_member_in_get_hash_code_highlighting = warning
+
+# NonVolatileFieldInDoubleCheckLocking: Possible incorrect implementation of Double-Check Locking
+# Fix: use Lazy<T>, or make the field volatile.
+resharper_non_volatile_field_in_double_check_locking_highlighting = warning
+
+# NotAccessedField.Local: Field is assigned but its value is never used
+# Off: Owned by IDE0052.
+resharper_not_accessed_field_local_highlighting = none
+
+# NotAccessedOutParameterVariable: Non-accessed local variable is only used to discard the 'out' parameter value
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_not_accessed_out_parameter_variable_highlighting = none
+
+# NotAccessedPositionalProperty.Global: Positional property is never accessed for reading
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_not_accessed_positional_property_global_highlighting = none
+
+# NotAccessedPositionalProperty.Local: Positional property is never accessed for reading
+# Fix: read the property where it was meant to be read, or remove the parameter and its arguments.
+resharper_not_accessed_positional_property_local_highlighting = warning
+
+# NotAccessedVariable: Local variable is assigned but its value is never used
+# Off: Owned by the compiler (CS0219) and IDE0059.
+resharper_not_accessed_variable_highlighting = none
+
+# NotDisposedResource: Return value of a method annotated with [MustDisposeResource] is never disposed
+# Off: Owned by CA2000.
+resharper_not_disposed_resource_highlighting = none
+
+# NotDisposedResourceIsReturnedByProperty: Return value of a property must be disposed by the callee
+# Off: Owned by CA2000.
+resharper_not_disposed_resource_is_returned_by_property_highlighting = none
+
+# NotNullOrRequiredMemberIsNotInitialized: Non-nullable or required type member is not initialized in any execution path of the constructor
+# Off: Owned by the compiler (CS8618).
+resharper_not_null_or_required_member_is_not_initialized_highlighting = none
+
+# NotObservableAnnotationRedundancy: Redundant nullability attribute used with declaration that cannot be directly referenced from other code
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_not_observable_annotation_redundancy_highlighting = none
+
+# NotResolvedInText: Cannot resolve symbol in text argument
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_not_resolved_in_text_highlighting = none
+
+# NullCoalescingConditionIsAlwaysNotNullAccordingToAPIContract: '??' condition is never null according to nullable reference types' annotations
+# Off: Trusts nullable annotations that input from outside the program can violate; deleting the check can turn a handled case into an exception.
+resharper_null_coalescing_condition_is_always_not_null_according_to_api_contract_highlighting = none
+
+# NullnessAnnotationConflictWithJetBrainsAnnotations: Nullability of a member conflicts with attribute annotations in its hierarchy
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_nullness_annotation_conflict_with_jet_brains_annotations_highlighting = none
+
+# ObjectCreationAsStatement: Object created by 'new' expression is possibly not assigned anywhere
+# Off: Owned by CA1806.
+resharper_object_creation_as_statement_highlighting = none
+
+# OneWayOperationContractWithReturnType: Methods marked with OperationContract attribute as OneWay operations must not return values
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_one_way_operation_contract_with_return_type_highlighting = none
+
+# OperationContractWithoutServiceContract: Marking method as OperationContract without ServiceContract attribute on the containing type could cause runtime exception
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_operation_contract_without_service_contract_highlighting = none
+
+# OperatorIsCanBeUsed: Operator 'is'/'Type Of 
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_operator_is_can_be_used_highlighting = none
+
+# OperatorWithoutMatchedCheckedOperator: The operator does not have a matching checked operator while there are checked versions for other operators in this type
+# Off: Convention check; the code it reports has no defect.
+resharper_operator_without_matched_checked_operator_highlighting = none
+
+# OptionalParameterHierarchyMismatch: Mismatch of optional parameter value in overridden method
+# Fix: give the override the same default value as the base member.
+resharper_optional_parameter_hierarchy_mismatch_highlighting = warning
+
+# OptionalParameterRefOut: C# does not support 'ref' or 'out' optional parameters
+# Off: Convention check; the code it reports has no defect.
+resharper_optional_parameter_ref_out_highlighting = none
+
+# OutParameterValueIsAlwaysDiscarded.Local: The resulting value of output parameter is always discarded
+# Off: Its fix changes a signature or a declaration other files depend on.
+resharper_out_parameter_value_is_always_discarded_local_highlighting = none
+
+# OutParameterWithHandlesResourceDisposalAttribute: Meaningless [HandlesResourceDisposal] annotation for an output parameter
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_out_parameter_with_handles_resource_disposal_attribute_highlighting = none
+
+# ParameterHidesMember: Method parameter has the same name as a field/property and hides it
+# Off: Naming convention; its fix is a rename.
+resharper_parameter_hides_member_highlighting = none
+
+# ParameterHidesPrimaryConstructorParameter: Method parameter has the same name as a primary constructor parameter and hides it
+# Off: Naming convention; its fix is a rename.
+resharper_parameter_hides_primary_constructor_parameter_highlighting = none
+
+# ParameterOnlyUsedForPreconditionCheck.Local: Parameter is only used for precondition check
+# Off: Its fix changes a signature or a declaration other files depend on.
+resharper_parameter_only_used_for_precondition_check_local_highlighting = none
+
+# PartialMethodParameterNameMismatch: Parameter name differs between 'partial' member declarations
+# Off: Owned by the compiler (CS8826).
+resharper_partial_method_parameter_name_mismatch_highlighting = none
+
+# PartialMethodWithSinglePart: Method is declared as 'partial' but has only single part
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_partial_method_with_single_part_highlighting = none
+
+# PartialTypeWithSinglePart: Class is declared as 'partial', but has only one part
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_partial_type_with_single_part_highlighting = none
+
+# PatternAlwaysMatches: The source expression of 'is' operator or 'switch' statement always matches the provided pattern
+# Fix: delete the check, or correct the pattern.
+resharper_pattern_always_matches_highlighting = warning
+
+# PatternIsAlwaysTrueOrFalse: Pattern check result is always the same
+# Fix: delete the check and the branch that cannot run, or correct the pattern.
+resharper_pattern_is_always_true_or_false_highlighting = warning
+
+# PatternIsRedundant: The pattern is redundant because it does not produce any actual checks at runtime
+# Fix: delete the redundant pattern, or correct it to the check that was meant.
+resharper_pattern_is_redundant_highlighting = warning
+
+# PatternNeverMatches: The source expression of 'is' operator or 'switch' statement never matches the provided pattern
+# Fix: delete the arm or branch, or correct the pattern.
+resharper_pattern_never_matches_highlighting = warning
+
+# PolymorphicFieldLikeEventInvocation: Invocation of 'virtual' or 'override' field-like event leads to unpredictable result because the invocation list is not virtual
+# Off: Owned by CA1070.
+resharper_polymorphic_field_like_event_invocation_highlighting = none
+
+# PossibleInfiniteInheritance: According to ECMA-335 part II (Metadata) paragraph 9.2
+# Fix: remove the self-referencing generic argument from the base type.
+resharper_possible_infinite_inheritance_highlighting = warning
+
+# PossibleIntendedRethrow: A 'throw' statement inside a catch clause which throws the exception caught
+# Off: Owned by CA2200.
+resharper_possible_intended_rethrow_highlighting = none
+
+# PossibleInterfaceMemberAmbiguity: Possible ambiguity while accessing member by interface
+# Off: Convention check; the code it reports has no defect.
+resharper_possible_interface_member_ambiguity_highlighting = none
+
+# PossibleInvalidCastException: Possible cast expression of incompatible type
+# Fix: test with 'is' and use the matched variable, or correct the type.
+resharper_possible_invalid_cast_exception_highlighting = warning
+
+# PossibleInvalidCastExceptionInForeachLoop: Possible cast expression of incompatible type
+# Fix: declare the loop variable with the element type, or filter with OfType<T>().
+resharper_possible_invalid_cast_exception_in_foreach_loop_highlighting = warning
+
+# PossibleInvalidOperationException: Possible call to method is invalid for the object's current state
+# Off: Owned by the compiler (CS8629).
+resharper_possible_invalid_operation_exception_highlighting = none
+
+# PossibleInvalidOperationExceptionCollectionWasModified: Modifying the collection could result in a 'System.InvalidOperationException
+# Fix: iterate over a copy (ToList()), or collect the changes and apply them after the loop.
+resharper_possible_invalid_operation_exception_collection_was_modified_highlighting = warning
+
+# PossibleLossOfFraction: Possible loss of fraction when dividing integral values and assigning the result to float or decimal
+# Fix: cast one operand to the floating-point type before dividing.
+resharper_possible_loss_of_fraction_highlighting = warning
+
+# PossibleMistakenCallToGetType: Possible mistaken 'GetType()' invocation on 'System.Type' instance
+# Fix: remove the GetType() call; the value is a Type already.
+resharper_possible_mistaken_call_to_get_type_highlighting = warning
+
+# PossibleMistakenSystemTypeArgument: Possibly mistaken argument of type 'System.Type' is used where an object for type checking is expected
+# Fix: pass the object, not its Type.
+resharper_possible_mistaken_system_type_argument_highlighting = warning
+
+# PossibleMultipleEnumeration: Possible multiple enumeration of IEnumerable or IAsyncEnumerable
+# Off: Owned by CA1851.
+resharper_possible_multiple_enumeration_highlighting = none
+
+# PossibleMultipleWriteAccessInDoubleCheckLocking: Possible incorrect implementation of Double-Check Locking pattern
+# Fix: build the value in a local and assign the field once, or use Lazy<T>.
+resharper_possible_multiple_write_access_in_double_check_locking_highlighting = warning
+
+# PossibleNullReferenceException: Dereferencing an expression that can have 'null' value
+# Off: Owned by the compiler (CS8602).
+resharper_possible_null_reference_exception_highlighting = none
+
+# PossibleStructMemberModificationOfNonVariableStruct: Value assigned to a property of non-variable qualifier expression can be lost if struct type will be substituted as generic type argument
+# Off: Owned by the compiler (CS1612).
+resharper_possible_struct_member_modification_of_non_variable_struct_highlighting = none
+
+# PossibleUnintendedLinearSearchInSet: Usage of 'Enumerable.Contains' extension method will perform a linear search
+# Fix: call the set's own Contains.
+resharper_possible_unintended_linear_search_in_set_highlighting = warning
+
+# PossibleUnintendedReferenceComparison: Possible unintended reference comparison
+# Off: Owned by the compiler (CS0252, CS0253).
+resharper_possible_unintended_reference_comparison_highlighting = none
+
+# PossiblyImpureMethodCallOnReadonlyVariable: Possibly impure struct instance method or 'this ref' extension method is called on readonly field/in parameter/ref readonly return
+# Fix: remove 'readonly' from the field, or make the struct method 'readonly'.
+resharper_possibly_impure_method_call_on_readonly_variable_highlighting = warning
+
+# PossiblyMissingIndexerInitializerComma: Assignment expression inside member initializer value looks suspicious
+# Fix: add the missing comma.
+resharper_possibly_missing_indexer_initializer_comma_highlighting = warning
+
+# PossiblyMistakenUseOfCancellationToken: 'CancellationToken' from outer scope is used
+# Fix: pass the token of the inner scope.
+resharper_possibly_mistaken_use_of_cancellation_token_highlighting = warning
+
+# PossiblyMistakenUseOfInterpolatedStringInsert: Interpolated string that could be a valid format string detected
+# Fix: add the '$' prefix, or pass the values as format arguments.
+resharper_possibly_mistaken_use_of_interpolated_string_insert_highlighting = warning
+
+# PossiblyUnintendedSideEffectsInsideConditionalInvocation: Externally visible modification will be skipped when conditional invocation is not performed in certain build configurations
+# Fix: move the side effect out of the conditional call.
+resharper_possibly_unintended_side_effects_inside_conditional_invocation_highlighting = warning
+
+# PossiblyUnintendedUsageParameterlessGetExpressionType: Possible unintended usage of parameterless GetExpressionType() when an instance of IResolveContext is available in the context
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_possibly_unintended_usage_parameterless_get_expression_type_highlighting = none
+
+# PrivateFieldCanBeConvertedToLocalVariable: Private field is always assigned before being used and can be converted into a local variable
+# Fix: declare the value as a local in the one method that uses it and delete the field.
+resharper_private_field_can_be_converted_to_local_variable_highlighting = warning
+
+# PropertyFieldKeywordIsNeverAssigned: Backing field of property with 'field' keyword is used but never assigned
+# Fix: assign 'field' in an accessor or an initializer, or drop the accessor body.
+resharper_property_field_keyword_is_never_assigned_highlighting = warning
+
+# PropertyFieldKeywordIsNeverUsed: Backing field of property with 'field' keyword is assigned but never used
+# Fix: read 'field' where it was meant to be read, or drop the assignment.
+resharper_property_field_keyword_is_never_used_highlighting = warning
+
+# PropertyNotResolved: Cannot resolve property
+# Fix: correct the property name.
+resharper_property_not_resolved_highlighting = error
+
+# PureAttributeOnVoidMethod: It is meaningless to annotate a 'void' method with the [Pure] attribute
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_pure_attribute_on_void_method_highlighting = none
+
+# QueryInvasionDeclaration.Global: CQRS context intersection
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_query_invasion_declaration_global_highlighting = none
+
+# QueryInvasionUsage.Global: CQRS context intersection
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_query_invasion_usage_global_highlighting = none
+
+# Razor.LayoutNotResolved: Unknown Razor layout
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_razor_layout_not_resolved_highlighting = none
+
+# Razor.SectionNotResolved: Unknown Razor section
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_razor_section_not_resolved_highlighting = none
+
+# ReadAccessInDoubleCheckLocking: Possible incorrect implementation of Double-Check Locking pattern
+# Fix: read the field once into a local and return the local, or use Lazy<T>.
+resharper_read_access_in_double_check_locking_highlighting = warning
+
+# RedundantAbstractModifier: Redundant 'abstract' modifier in interface declaration
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_abstract_modifier_highlighting = none
+
+# RedundantAnonymousTypePropertyName: Explicit name specification of anonymous type property is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_anonymous_type_property_name_highlighting = none
+
+# RedundantArgumentDefaultValue: Corresponding parameter is optional and has the same value, so the argument could be omitted
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_argument_default_value_highlighting = none
+
+# RedundantAssignment: Value assigned to a local variable or parameter is not used in any execution path
+# Off: Owned by IDE0059.
+resharper_redundant_assignment_highlighting = none
+
+# RedundantAttributeSuffix: Redundant 'Attribute' suffix can be omitted when referencing attribute type
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_attribute_suffix_highlighting = none
+
+# RedundantBaseConstructorCall: Explicit call to the base class constructor with no arguments
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_base_constructor_call_highlighting = none
+
+# RedundantBaseQualifier: 'base.' qualifier is redundant and can be safely removed without changing code semantics
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_base_qualifier_highlighting = none
+
+# RedundantBoolCompare: Comparison of a boolean value with 'true' or 'false' constant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_bool_compare_highlighting = none
+
+# RedundantCallerArgumentExpressionDefaultValue: Corresponding parameter has 'CallerArgumentExpression' attribute applied, so argument could be omitted
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_caller_argument_expression_default_value_highlighting = none
+
+# RedundantCapacityArgument: The specified initial capacity is smaller than the number of provided elements, making the capacity argument redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_capacity_argument_highlighting = none
+
+# RedundantCaseLabel: 'case' label statement is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_case_label_highlighting = none
+
+# RedundantCast: Type cast can be safely removed
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_cast_highlighting = none
+
+# RedundantCatchClause: Catch clause with single 'throw' statement is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_catch_clause_highlighting = none
+
+# RedundantCheckBeforeAssignment: Check for inequality before assignment is redundant if (x != value) x = value
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_check_before_assignment_highlighting = none
+
+# RedundantCollectionCopyCall: Calling 'ToArray', 'ToList', 'ToDictionary' or 'ToHashSet' on a collection that is already of the target type is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_collection_copy_call_highlighting = none
+
+# RedundantCqrsAttribute: CQRS attribute is redundant and can be removed
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_redundant_cqrs_attribute_highlighting = none
+
+# RedundantDefaultMemberInitializer: Initializing field/property/event with default value is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_default_member_initializer_highlighting = none
+
+# RedundantDelegateCreation: Explicit delegate creation expression is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_delegate_creation_highlighting = none
+
+# RedundantDictionaryContainsKeyBeforeAdding: 'ContainsKey' call is redundant before adding the item to the dictionary
+# Off: Owned by CA1864, which is off as a performance preference.
+resharper_redundant_dictionary_contains_key_before_adding_highlighting = none
+
+# RedundantDisableWarningComment: There is no code inspection issue disabled by this comment
+# Fix: delete the comment; it suppresses nothing.
+resharper_redundant_disable_warning_comment_highlighting = warning
+
+# RedundantEmptyFinallyBlock: Empty 'finally' block is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_empty_finally_block_highlighting = none
+
+# RedundantEmptyObjectOrCollectionInitializer: Redundant empty object or collection initializer
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_empty_object_or_collection_initializer_highlighting = none
+
+# RedundantEmptySwitchSection: Redundant default switch branch
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_empty_switch_section_highlighting = none
+
+# RedundantEmptyWithElement: Empty 'with()' is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_empty_with_element_highlighting = none
+
+# RedundantEnumerableCastCall: Redundant 'IEnumerable.Cast ' or 'IEnumerable.OfType ' call
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_enumerable_cast_call_highlighting = none
+
+# RedundantExplicitArrayCreation: When array type can be inferred from the initializer, you can use an implicitly-typed array
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_explicit_array_creation_highlighting = none
+
+# RedundantExplicitArraySize: When array initializer has the same number of elements as specified in size expression, explicit size specification is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_explicit_array_size_highlighting = none
+
+# RedundantExplicitNullableCreation: Value type is implicitly convertible to its nullable form, therefore explicit nullable type creation is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_explicit_nullable_creation_highlighting = none
+
+# RedundantExplicitPositionalPropertyDeclaration: Redundant explicit positional property declaration in record type with primary constructor
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_explicit_positional_property_declaration_highlighting = none
+
+# RedundantExplicitTupleComponentName: Explicit name specification of value tuple component is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_explicit_tuple_component_name_highlighting = none
+
+# RedundantExtendsListEntry: Type is either mentioned in the base types list of other part or it is an interface and appears as other type's base and contains no expl...
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_extends_list_entry_highlighting = none
+
+# RedundantJumpStatement: Redundant control flow jump statement
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_jump_statement_highlighting = none
+
+# RedundantLambdaParameterType: Lambda expression explicit parameter type specification is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_lambda_parameter_type_highlighting = none
+
+# RedundantLogicalConditionalExpressionOperand: Redundant operand in logical conditional expression, for example expr || false expr && true
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_logical_conditional_expression_operand_highlighting = none
+
+# RedundantNameQualifier: Redundant use of qualifier for a type name or static member usage
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_name_qualifier_highlighting = none
+
+# RedundantNotNullConstraint: The 'notnull' constraint is redundant because type parameter is constrained by non-nullable base type
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_not_null_constraint_highlighting = none
+
+# RedundantNullableAnnotationOnReferenceTypeConstraint: The nullable annotation on 'class?' constraint is redundant because type parameter is constrained by non-nullable base type
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_nullable_annotation_on_reference_type_constraint_highlighting = none
+
+# RedundantNullableAnnotationOnTypeConstraintHasNonNullableBaseType: The nullable annotation on base type constraint is redundant because type parameter is constrained by another non-nullable base type
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_nullable_annotation_on_type_constraint_has_non_nullable_base_type_highlighting = none
+
+# RedundantNullableAnnotationOnTypeConstraintHasNonNullableTypeKind: The nullable annotation on base type constraint is redundant because type parameter has 'class' or 'struct' or 'unmanaged' constraint
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_nullable_annotation_on_type_constraint_has_non_nullable_type_kind_highlighting = none
+
+# RedundantNullableDirective: A nullable directive does not change a context and can be safely removed
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_nullable_directive_highlighting = none
+
+# RedundantNullableFlowAttribute: Nullable attribute has no effect and can be safely removed
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_redundant_nullable_flow_attribute_highlighting = none
+
+# RedundantNullableTypeMark: Type check for nullable type in 'is' expression is equal to underlying type check
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_nullable_type_mark_highlighting = none
+
+# RedundantNullnessAttributeWithNullableReferenceTypes: [NotNull] or [CanBeNull] attribute has no effect because the target type already has the same annotation from nullable reference types
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_redundant_nullness_attribute_with_nullable_reference_types_highlighting = none
+
+# RedundantOverflowCheckingContext: Arithmetic overflow checking context contains no operators or conversions with overflow checks
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_overflow_checking_context_highlighting = none
+
+# RedundantOverriddenMember: Override of a virtual member is redundant because it consists of only a call to the base member
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_overridden_member_highlighting = none
+
+# RedundantParams: 'params' modifier is always ignored on overrides
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_params_highlighting = none
+
+# RedundantPartialMethodEmptyImplementation: Empty implementation of 'partial void' method is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_partial_method_empty_implementation_highlighting = none
+
+# RedundantRecordClassKeyword: Redundant 'class' keyword in record declaration
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_record_class_keyword_highlighting = none
+
+# RedundantScopedParameterModifier: 'scoped' parameter modifier is redundant because the target parameter is already implicitly 'scoped' by the language rules
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_scoped_parameter_modifier_highlighting = none
+
+# RedundantSetsRequiredMembersAttribute: [SetsRequiredMembers] attribute is redundant because there are no 'required' members
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_sets_required_members_attribute_highlighting = none
+
+# RedundantStringFormatCall: Redundant 'string.Format()' call
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_string_format_call_highlighting = none
+
+# RedundantStringToCharArrayCall: Redundant 'string.ToCharArray()' call
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_string_to_char_array_call_highlighting = none
+
+# RedundantSuppressNullableWarningExpression: Nullable warning suppression expression does not suppress any warnings and is applied to an already non-nullable operand
+# Off: Owned by IDE0370.
+resharper_redundant_suppress_nullable_warning_expression_highlighting = none
+
+# RedundantSwitchExpressionArms: Arms before and with content of the catch-all arm '_ =>' are redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_switch_expression_arms_highlighting = none
+
+# RedundantTernaryExpression: Redundant conditional ternary expression usage
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_ternary_expression_highlighting = none
+
+# RedundantToStringCall: Use of ToString() call in a context where it would be generated by the compiler automatically
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_to_string_call_highlighting = none
+
+# RedundantTypeArgumentsOfMethod: Specification of method type arguments is redundant because they are inferred from argument types
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_type_arguments_of_method_highlighting = none
+
+# RedundantTypeCheckInPattern: A pattern contains a redundant type check that matches any non-nullable values that are already handled in the pattern
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_type_check_in_pattern_highlighting = none
+
+# RedundantUnsafeContext: Unsafe context declaration is redundant because it is declared in unsafe context, or it does not contain unsafe constructs
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_unsafe_context_highlighting = none
+
+# RedundantUsingDirective: Using directive is not required by the code and can be safely removed
+# Off: Cosmetic; cleanup removes unused usings, and the analyzer twin IDE0005 is off for the same reason.
+resharper_redundant_using_directive_highlighting = none
+
+# RedundantUsingDirective.Global: Global using directive is not required by the code and can be safely removed
+# Off: Cosmetic; cleanup removes unused usings, and the analyzer twin IDE0005 is off for the same reason.
+resharper_redundant_using_directive_global_highlighting = none
+
+# RedundantVirtualModifier: Redundant 'virtual' modifier in interface declaration
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_virtual_modifier_highlighting = none
+
+# RedundantWithCancellation: A 'WithCancellation()' call is redundant because the specified cancellation token is already applied to the async stream
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_redundant_with_cancellation_highlighting = none
+
+# ReferenceEqualsWithValueType: 'Object.ReferenceEquals' is always false because it is called with value type
+# Off: Owned by CA2013.
+resharper_reference_equals_with_value_type_highlighting = none
+
+# RequiredBaseTypesConflict: Type required by some attribute (marked with BaseTypeRequired) conflicting type from another attribute
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_required_base_types_conflict_highlighting = none
+
+# RequiredBaseTypesDirectConflict: Type specified in '[BaseTypeRequired]' attribute conflicts with another type
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_required_base_types_direct_conflict_highlighting = none
+
+# RequiredBaseTypesIsNotInherited: Concrete base type is required by '[BaseTypeRequired]' attribute
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_required_base_types_is_not_inherited_highlighting = none
+
+# ResourceItemNotResolved: Cannot resolve resource item
+# Fix: correct the resource name, or add the resource.
+resharper_resource_item_not_resolved_highlighting = error
+
+# ResourceNotResolved: Cannot resolve resource
+# Fix: correct the resource name, or add the resource file.
+resharper_resource_not_resolved_highlighting = error
+
+# ReturnOfTaskProducedByUsingVariable: Do not return a task produced by a 'using'-captured object, because this task may not be able to complete after that object is disposed
+# Fix: make the method async and 'await' the task inside the using.
+resharper_return_of_task_produced_by_using_variable_highlighting = warning
+
+# ReturnOfUsingVariable: Do not return a variable captured by 'using' statement because it will be disposed before returning
+# Fix: remove the using and let the caller dispose, or return a value computed from the object.
+resharper_return_of_using_variable_highlighting = warning
+
+# ReturnTypeCanBeNotNullable: Function's return type is declared as nullable but it never returns nullable values
+# Off: Its fix makes every caller's null check a new finding.
+resharper_return_type_can_be_not_nullable_highlighting = none
+
+# ReturnValueOfPureMethodIsNotUsed: Return value of pure method is not used
+# Off: Owned by CA1806.
+resharper_return_value_of_pure_method_is_not_used_highlighting = none
+
+# SealedMemberInSealedClass: 'sealed' modifier for member in a sealed class is redundant
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_sealed_member_in_sealed_class_highlighting = none
+
+# ServiceContractWithoutOperations: Interfaces marked as ServiceContract should declare at least one OperationContract
+# Off: Belongs to a framework the set does not target (Unity, CQRS annotations, WCF, Web Forms, ReSharper SDK).
+resharper_service_contract_without_operations_highlighting = none
+
+# ShebangDirectiveBadPlacement: Move the shebang directive (which starts with '#!') to the very beginning of the file so the Unix-compatible program loader can determine...
+# Off: Owned by CA2266.
+resharper_shebang_directive_bad_placement_highlighting = none
+
+# ShiftExpressionRealShiftCountIsZero: Actual shift count equals zero
+# Fix: correct the shift count.
+resharper_shift_expression_real_shift_count_is_zero_highlighting = warning
+
+# ShiftExpressionResultEqualsZero: Constant shift expression with non-zero operands results in a zero value
+# Fix: correct the shift count or the operand type.
+resharper_shift_expression_result_equals_zero_highlighting = warning
+
+# ShiftExpressionRightOperandNotEqualRealCount: Suspicious shift count for this type of left operand (different from actual shift count that will be used by compiler)
+# Fix: correct the shift count, or widen the left operand.
+resharper_shift_expression_right_operand_not_equal_real_count_highlighting = warning
+
+# ShiftExpressionZeroLeftOperand: Shift expression with zero left operand equals zero
+# Fix: correct the left operand.
+resharper_shift_expression_zero_left_operand_highlighting = warning
+
+# ShortLivedHttpClient: Short-lived 'HttpClient' is not recommended
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_short_lived_http_client_highlighting = none
+
+# SpecifyStringComparison: Specify string comparison explicitly
+# Off: Owned by CA1309 and CA1310.
+resharper_specify_string_comparison_highlighting = none
+
+# SpinLockInReadonlyField: SpinLock should not be stored in readonly field because it is a struct and is copied when an instance method is called on it
+# Fix: remove 'readonly' from the field.
+resharper_spin_lock_in_readonly_field_highlighting = warning
+
+# StackAllocInsideLoop: Memory stack allocation inside a loop can cause a temporary memory leak because the allocated memory is freed only when the method returns
+# Off: Owned by CA2014.
+resharper_stack_alloc_inside_loop_highlighting = none
+
+# StaticMemberInGenericType: Static field or auto-property in generic type may result in state duplication per each generic type instantiation
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_static_member_in_generic_type_highlighting = none
+
+# StaticMemberInitializerReferesToMemberBelow: Static field/auto-property/event initializer refers to a static field/auto-property/event below or in another part
+# Fix: move the referenced member above the initializer.
+resharper_static_member_initializer_referes_to_member_below_highlighting = warning
+
+# StaticProblemInText: Cannot access static symbol in text argument
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_static_problem_in_text_highlighting = none
+
+# StreamReadReturnValueIgnored: Use 'Stream.ReadExactly()' instead of 'Read()' to ensure the number of bytes read from the stream is equal to the expected value
+# Off: Owned by CA2022.
+resharper_stream_read_return_value_ignored_highlighting = none
+
+# StringSpanComparison: Possibly wrong string comparison
+# Fix: compare the contents with SequenceEqual.
+resharper_string_span_comparison_highlighting = warning
+
+# StructLacksIEquatable.Global: Struct overrides equality members but lacks an 'IEquatable' implementation
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_struct_lacks_i_equatable_global_highlighting = none
+
+# StructLacksIEquatable.Local: Struct overrides equality members but lacks an 'IEquatable' implementation
+# Off: Performance preference; no defect, and a measured hot path decides better than a blanket rule.
+resharper_struct_lacks_i_equatable_local_highlighting = none
+
+# StructuredMessageTemplateProblem: Structured message template syntax errors (unescaped braces, unused arguments, etc.)
+# Off: Owned by CA2017 and CA2023.
+resharper_structured_message_template_problem_highlighting = none
+
+# SuppressNullableWarningExpressionAsInvertedIsExpression: '!is' looks like an inverted 'is' expression but instead applies nullable warning suppression operator to its operand
+# Off: Owned by IDE0080.
+resharper_suppress_nullable_warning_expression_as_inverted_is_expression_highlighting = none
+
+# SuspiciousLockOverSynchronizationPrimitive: Avoid using synchronization primitives as 'lock' objects
+# Fix: use the primitive's own Enter/Wait, or lock on a separate object.
+resharper_suspicious_lock_over_synchronization_primitive_highlighting = warning
+
+# SuspiciousMathSignMethod: Math.Sign() method invocation can be replaced with a constant
+# Fix: correct the argument, or replace the call by the constant.
+resharper_suspicious_math_sign_method_highlighting = warning
+
+# SuspiciousParameterNameInArgumentNullException: Argument name does not match the parameter that was checked
+# Off: Owned by CA2208.
+resharper_suspicious_parameter_name_in_argument_null_exception_highlighting = none
+
+# SuspiciousTypeConversion.Global: A type is converted into another one but there is no type in the solution which is inherited from both
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_suspicious_type_conversion_global_highlighting = none
+
+# SymbolFromNotCopiedLocallyReferenceUsedWarning: Highlights symbols used from a referenced module that is not copied locally
+# Off: The right fix depends on intent the code does not show, so a fix can be wrong.
+resharper_symbol_from_not_copied_locally_reference_used_warning_highlighting = none
+
+# ThreadStaticAtInstanceField: [ThreadStatic] does nothing with instance fields
+# Off: Owned by CA2259.
+resharper_thread_static_at_instance_field_highlighting = none
+
+# ThreadStaticFieldHasInitializer: Thread static field has an initializer, which is invoked only once on the thread that is running when the static constructor executes
+# Off: Owned by CA2019.
+resharper_thread_static_field_has_initializer_highlighting = none
+
+# TypeWithSuspiciousEqualityIsUsedInRecord.Global: Type with suspicious equality is used as a member of a record type
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_type_with_suspicious_equality_is_used_in_record_global_highlighting = none
+
+# TypeWithSuspiciousEqualityIsUsedInRecord.Local: Type with suspicious equality is used as a member of a record type
+# Fix: use a member type with value equality, or write Equals and GetHashCode for the record.
+resharper_type_with_suspicious_equality_is_used_in_record_local_highlighting = warning
+
+# UnassignedField.Local: Field is never assigned
+# Off: Owned by the compiler (CS0649).
+resharper_unassigned_field_local_highlighting = none
+
+# UnassignedGetOnlyAutoProperty: Auto-property without setter has no initializer or is never assigned in constructor
+# Fix: initialize the property or assign it in the constructor.
+resharper_unassigned_get_only_auto_property_highlighting = warning
+
+# UnassignedReadonlyField: Readonly field is never assigned
+# Off: Owned by the compiler (CS0649).
+resharper_unassigned_readonly_field_highlighting = none
+
+# UnreachableSwitchArmDueToIntegerAnalysis: Heuristically unreachable switch arm according to integer analysis
+# Fix: delete the arm, or correct its pattern.
+resharper_unreachable_switch_arm_due_to_integer_analysis_highlighting = warning
+
+# UnreachableSwitchCaseDueToIntegerAnalysis: Heuristically unreachable case label according to integer analysis
+# Fix: delete the case, or correct its label.
+resharper_unreachable_switch_case_due_to_integer_analysis_highlighting = warning
+
+# UnsupportedRequiredBaseType: Invalid type specified in '[BaseTypeRequired]' attribute usage
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_unsupported_required_base_type_highlighting = none
+
+# UnusedAnonymousMethodSignature: Specifying signature in an anonymous method is not necessary because none of its parameters are used in the body
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_unused_anonymous_method_signature_highlighting = none
+
+# UnusedAutoPropertyAccessor.Global: Accessor in auto-property is never used
+# Off: Needs solution-wide analysis: a run limited to some files cannot reproduce it, and use through reflection or serialization looks like no use.
+resharper_unused_auto_property_accessor_global_highlighting = none
+
+# UnusedAutoPropertyAccessor.Local: Accessor in auto-property is never used
+# Fix: delete the accessor.
+resharper_unused_auto_property_accessor_local_highlighting = warning
+
+# UnusedLabel: Label is never referenced
+# Off: Owned by the compiler (CS0164).
+resharper_unused_label_highlighting = none
+
+# UnusedLocalFunction: Local function is never used
+# Off: Owned by the compiler (CS8321).
+resharper_unused_local_function_highlighting = none
+
+# UnusedLocalFunctionParameter: Parameter of local function is never used
+# Off: Owned by IDE0060.
+resharper_unused_local_function_parameter_highlighting = none
+
+# UnusedLocalFunctionReturnValue: Local function return value is never used
+# Fix: use the result at the call sites, or make the local function return 'void'.
+resharper_unused_local_function_return_value_highlighting = warning
+
+# UnusedMember.Local: Type member is never used
+# Off: Owned by IDE0051.
+resharper_unused_member_local_highlighting = none
+
+# UnusedMemberHierarchy.Local: Type member is never used from outside of implementation hierarchy, it is only accessed from overrides through base call
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_unused_member_hierarchy_local_highlighting = none
+
+# UnusedMemberInSuper.Local: Type member is never used with base type or interface, it is always accessed via more specific type
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_unused_member_in_super_local_highlighting = none
+
+# UnusedMethodReturnValue.Local: Method return value is never used
+# Fix: use the result at the call sites, or make the method return 'void'.
+resharper_unused_method_return_value_local_highlighting = warning
+
+# UnusedNullableDirective: A nullable directive has no impact and can be safely removed
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_unused_nullable_directive_highlighting = none
+
+# UnusedParameter.Local: Parameter is never used
+# Off: Owned by IDE0060.
+resharper_unused_parameter_local_highlighting = none
+
+# UnusedParameterInPartialMethod: Parameter of partial method is never used
+# Off: Its fix changes a signature or a declaration other files depend on.
+resharper_unused_parameter_in_partial_method_highlighting = none
+
+# UnusedTupleComponentInReturnValue: Component of the tuple is never used
+# Fix: use the component at the call sites, or remove it from the tuple.
+resharper_unused_tuple_component_in_return_value_highlighting = warning
+
+# UnusedType.Local: Type is never used
+# Fix: delete the type.
+resharper_unused_type_local_highlighting = warning
+
+# UnusedTypeParameter: Type parameter is never used
+# Off: Its fix changes a signature or a declaration other files depend on.
+resharper_unused_type_parameter_highlighting = none
+
+# UnusedUnionCase.Local: Union case is never used to create an instance of the union type
+# Fix: delete the case, or create it where it was meant to be created.
+resharper_unused_union_case_local_highlighting = warning
+
+# UnusedVariable: Local variable is never used
+# Off: Owned by the compiler (CS0168).
+resharper_unused_variable_highlighting = none
+
+# UsageOfDefaultStructEquality: Default implementations of the 'Equals' and 'GetHashCode' methods of a struct are reflection-based and bad-performing
+# Off: Performance preference; no defect, and a measured hot path decides better than a blanket rule.
+resharper_usage_of_default_struct_equality_highlighting = none
+
+# UselessBinaryOperation: Useless arithmetical operation
+# Fix: correct the operand, or delete the operation.
+resharper_useless_binary_operation_highlighting = warning
+
+# UselessComparisonToIntegralConstant: Comparison to integral constant is useless
+# Off: Owned by the compiler (CS0652).
+resharper_useless_comparison_to_integral_constant_highlighting = none
+
+# UseNullableReferenceTypesAnnotationSyntax: Replace nullness attributes such as [CanBeNull] or [ItemCanBeNull] with nullable reference types' annotation syntax
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_use_nullable_reference_types_annotation_syntax_highlighting = none
+
+# UsingOnTaskInsteadOfDisposableResult: Applying 'using' to a 'Task' instance that returns a disposable object disposes the 'Task' itself, not the underlying resource
+# Fix: write 'using var x = await ...' so the result is disposed, not the task.
+resharper_using_on_task_instead_of_disposable_result_highlighting = warning
+
+# UsingStatementResourceInitialization: Initialize object properties inside the 'using' statement to ensure that the object is disposed if an exception is thrown during initiali...
+# Fix: assign the properties after the using declaration instead of in an object initializer.
+resharper_using_statement_resource_initialization_highlighting = warning
+
+# ValueParameterNotUsed: The setter of a property or indexer does not use its 'value' parameter
+# Fix: use 'value' in the accessor, or remove the accessor.
+resharper_value_parameter_not_used_highlighting = warning
+
+# ValueRangeAttributeViolation: Integer value assigned to this entity doesn't lie in the interval specified in the attribute
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_value_range_attribute_violation_highlighting = none
+
+# ValueTupleHashCodeIgnoresElements: When a value tuple has more than 8 elements, its hash code is calculated using only the last 8
+# Fix: use a record, or split the tuple below nine elements.
+resharper_value_tuple_hash_code_ignores_elements_highlighting = warning
+
+# VariableCanBeNotNullable: Variable is declared as nullable, but it never contains a null value
+# Off: Its fix makes later null checks on the variable new findings.
+resharper_variable_can_be_not_nullable_highlighting = none
+
+# VariableHidesOuterVariable: Variable in local function hides variable from outer scope
+# Off: Naming convention; its fix is a rename.
+resharper_variable_hides_outer_variable_highlighting = none
+
+# VariableLengthStringHexEscapeSequence: The '\x' escape sequence can interpret up to four hexadecimal digits
+# Fix: write the escape as '\u' with four digits.
+resharper_variable_length_string_hex_escape_sequence_highlighting = warning
+
+# VirtualMemberCallInConstructor: When a virtual method is called, the actual type that executes the method is not selected until run time
+# Off: Owned by CA2214.
+resharper_virtual_member_call_in_constructor_highlighting = none
+
+# VoidMethodWithMustDisposeResourceAttribute: Annotating a 'void' method with [MustDisposeResource] is meaningless
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_void_method_with_must_dispose_resource_attribute_highlighting = none
+
+# VoidMethodWithMustUseReturnValueAttribute: It is meaningless to annotate a 'void' method with the [MustUseReturnValue] attribute
+# Off: Works only with JetBrains.Annotations attributes; nullable reference types and the analyzers own these checks.
+resharper_void_method_with_must_use_return_value_attribute_highlighting = none
+
+# VulnerableApi: Reports usages of Vulnerable APIs in imported dependencies
+# Off: Owned by NuGet audit (NU1901 to NU1904), which needs no network at inspection time.
+resharper_vulnerable_api_highlighting = none
+
+# WithExpressionModifiesAllMembers: 'with' expression modifies all accessible instance members
+# Off: Equivalent rewrite of working code; cleanup applies it, nobody needs a warning for it.
+resharper_with_expression_modifies_all_members_highlighting = none
+
+# ZeroIndexFromEnd: Using '^0' in the index expression causes 'System.ArgumentOutOfRangeException'
+# Fix: use '^1' for the last element.
+resharper_zero_index_from_end_highlighting = warning

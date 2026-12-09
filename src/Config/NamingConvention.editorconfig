@@ -1,10 +1,14 @@
 is_global = true
 global_level = 20
 
+# The shared rule set (docs/specs/shared-rule-set.md) reports no naming finding: a naming fix is a rename,
+# and IDE1006 and Rider's InconsistentNaming are off. The styles below stay, because cleanup and Rider's
+# rename suggestions read them; every rule is 'silent'.
+
 dotnet_naming_style.non_private_static_field_style.capitalization = pascal_case
 
 # constant fields using PascalCase
-dotnet_naming_rule.constant_fields_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.constant_fields_should_be_pascal_case.severity = silent
 dotnet_naming_rule.constant_fields_should_be_pascal_case.symbols  = constant_fields
 dotnet_naming_rule.constant_fields_should_be_pascal_case.style    = pascal_case_style
 dotnet_naming_symbols.constant_fields.applicable_kinds   = field
@@ -15,7 +19,7 @@ dotnet_naming_style.pascal_case_style.capitalization = pascal_case
 # Matches dotnet/runtime: private/internal static readonly is NOT PascalCase —
 # the const rule above keeps const fields PascalCase; the fallback rule at the
 # bottom keeps public/protected static (readonly) fields PascalCase.
-dotnet_naming_rule.static_fields_should_have_prefix.severity = suggestion
+dotnet_naming_rule.static_fields_should_have_prefix.severity = silent
 dotnet_naming_rule.static_fields_should_have_prefix.symbols  = static_fields
 dotnet_naming_rule.static_fields_should_have_prefix.style    = static_prefix_style
 dotnet_naming_symbols.static_fields.applicable_kinds   = field
@@ -27,7 +31,7 @@ dotnet_naming_style.static_prefix_style.capitalization = camel_case
 # private/internal instance fields use _camelCase.
 # The static rule above is more specific (kinds + modifier + accessibility)
 # and wins for static fields.
-dotnet_naming_rule.camel_case_for_private_internal_fields.severity = suggestion
+dotnet_naming_rule.camel_case_for_private_internal_fields.severity = silent
 dotnet_naming_rule.camel_case_for_private_internal_fields.symbols  = private_internal_fields
 dotnet_naming_rule.camel_case_for_private_internal_fields.style    = camel_case_underscore_style
 dotnet_naming_symbols.private_internal_fields.applicable_kinds = field
@@ -36,7 +40,7 @@ dotnet_naming_style.camel_case_underscore_style.required_prefix = _
 dotnet_naming_style.camel_case_underscore_style.capitalization = camel_case
 
 # name all constant variables using PascalCase
-dotnet_naming_rule.constant_variables_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.constant_variables_should_be_pascal_case.severity = silent
 dotnet_naming_rule.constant_variables_should_be_pascal_case.symbols  = constant_variables
 dotnet_naming_rule.constant_variables_should_be_pascal_case.style    = pascal_case_style
 dotnet_naming_symbols.constant_variables.applicable_kinds   = local
@@ -44,7 +48,7 @@ dotnet_naming_symbols.constant_variables.required_modifiers = const
 dotnet_naming_style.pascal_case_style.capitalization = pascal_case
 
 # Locals and parameters are camelCase
-dotnet_naming_rule.locals_should_be_camel_case.severity = suggestion
+dotnet_naming_rule.locals_should_be_camel_case.severity = silent
 dotnet_naming_rule.locals_should_be_camel_case.symbols = locals_and_parameters
 dotnet_naming_rule.locals_should_be_camel_case.style = camel_case_style
 
@@ -52,7 +56,7 @@ dotnet_naming_symbols.locals_and_parameters.applicable_kinds = parameter, local
 dotnet_naming_style.camel_case_style.capitalization = camel_case
 
 # Local functions are PascalCase
-dotnet_naming_rule.local_functions_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.local_functions_should_be_pascal_case.severity = silent
 dotnet_naming_rule.local_functions_should_be_pascal_case.symbols = local_functions
 dotnet_naming_rule.local_functions_should_be_pascal_case.style = non_private_static_field_style
 
@@ -65,7 +69,7 @@ dotnet_naming_style.type_parameter_style.required_prefix = T
 
 dotnet_naming_rule.type_parameter_naming.symbols = type_parameter_symbol
 dotnet_naming_rule.type_parameter_naming.style = type_parameter_style
-dotnet_naming_rule.type_parameter_naming.severity = warning
+dotnet_naming_rule.type_parameter_naming.severity = silent
 dotnet_naming_symbols.type_parameter_symbol.applicable_kinds = type_parameter
 dotnet_naming_symbols.type_parameter_symbol.applicable_accessibilities = *
 
@@ -73,7 +77,7 @@ dotnet_naming_symbols.type_parameter_symbol.applicable_accessibilities = *
 dotnet_naming_style.interface_style.capitalization = pascal_case
 dotnet_naming_style.interface_style.required_prefix = I
 
-dotnet_naming_rule.interface_should_be_begins_with_i.severity = warning
+dotnet_naming_rule.interface_should_be_begins_with_i.severity = silent
 dotnet_naming_rule.interface_should_be_begins_with_i.style = interface_style
 dotnet_naming_rule.interface_should_be_begins_with_i.symbols = interface_symbols
 
@@ -81,7 +85,7 @@ dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
 dotnet_naming_symbols.interface_symbols.applicable_accessibilities = *
 
 # By default, name items with PascalCase
-dotnet_naming_rule.members_should_be_pascal_case.severity = suggestion
+dotnet_naming_rule.members_should_be_pascal_case.severity = silent
 dotnet_naming_rule.members_should_be_pascal_case.symbols = all_members
 dotnet_naming_rule.members_should_be_pascal_case.style = non_private_static_field_style
 

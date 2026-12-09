@@ -35,13 +35,10 @@
     <ReportAnalyzer>true</ReportAnalyzer>
     <Features>strict</Features>
     <Deterministic>true</Deterministic>
-    <EnableNETAnalyzers>true</EnableNETAnalyzers>
-    <AnalysisLevel>latest-all</AnalysisLevel>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <MSBuildTreatWarningsAsErrors Condition="'$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release'">true</MSBuildTreatWarningsAsErrors>
     <TreatWarningsAsErrors Condition="'$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release'">true</TreatWarningsAsErrors>
-    <EnforceCodeStyleInBuild Condition="'$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release'">true</EnforceCodeStyleInBuild>
 
     <EnablePackageValidation Condition="'$(EnablePackageValidation)' == ''">true</EnablePackageValidation>
     <ManagePackageVersionsCentrally Condition="'$(ManagePackageVersionsCentrally)' == ''">true</ManagePackageVersionsCentrally>
@@ -69,14 +66,13 @@
     <ANcpLuaSingleFileApp Condition="'$(ANcpLuaSingleFileApp)' == '' AND '$(FileBasedProgram)' == 'true'">true</ANcpLuaSingleFileApp>
   </PropertyGroup>
 
-  <!-- IDE tree hygiene: Link groups SDK-injected editorconfig files under a virtual
-       '$(ANcpLuaSdkName)\Config' folder in Rider / VS Solution Explorer instead of
-       scattering them at the project root. MSBuild items with absolute paths outside
-       the project cone render at root by default; Link is the documented container. -->
+  <!-- The shared rule set: analyzer properties and the global AnalyzerConfig files in Config/
+       (docs/specs/shared-rule-set.md). -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\Config\Rules.props" />
+
+  <!-- Per-variant overlays. Link groups them under a virtual folder in Rider and Visual Studio
+       instead of scattering them at the project root. -->
   <ItemGroup>
-    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)..\..\Config\*.editorconfig"
-                       Exclude="$(MSBuildThisFileDirectory)..\..\Config\ANcpLua.NET.Sdk*.editorconfig"
-                       Link="$(ANcpLuaSdkName)\Config\%(Filename)%(Extension)" />
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)..\..\Config\$(ANcpLuaSdkName).editorconfig"
                        Condition="'$(ANcpLuaSdkName)' != '' AND Exists('$(MSBuildThisFileDirectory)..\..\Config\$(ANcpLuaSdkName).editorconfig')"
                        Link="$(ANcpLuaSdkName)\Config\%(Filename)%(Extension)" />

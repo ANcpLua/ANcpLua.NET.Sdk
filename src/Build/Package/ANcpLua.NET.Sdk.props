@@ -1,0 +1,9 @@
+<Project>
+  <!--
+    NuGet imports this file for a project that references ANcpLua.NET.Sdk as a package
+    (PackageReference or GlobalPackageReference) instead of using it as its MSBuild SDK. Such a project
+    gets the shared rule set and nothing else: no defaults, no injected analyzers, no build checks.
+    A project that uses the SDK has the rule set already; the condition keeps it from loading twice.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)../Config/Rules.props" Condition="'$(ANcpLuaRulesImported)' != 'true'" />
+</Project>

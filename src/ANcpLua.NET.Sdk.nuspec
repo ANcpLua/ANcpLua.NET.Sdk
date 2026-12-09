@@ -15,6 +15,10 @@
     <file src="Sdk/ANcpLua.NET.Sdk/Sdk.props" target="Sdk/Sdk.props"/>
     <file src="Sdk/ANcpLua.NET.Sdk/Sdk.targets" target="Sdk/Sdk.targets"/>
 
+    <!-- Imported by NuGet when the package is a PackageReference instead of the project's SDK:
+         the shared rule set alone (docs/specs/shared-rule-set.md) -->
+    <file src="Build/Package/ANcpLua.NET.Sdk.props" target="build/ANcpLua.NET.Sdk.props"/>
+
     <!-- Build/Common - Core MSBuild logic -->
     <file src="Build/Common/Common.props" target="Build/Common/"/>
     <file src="Build/Common/Common.targets" target="Build/Common/"/>
@@ -47,6 +51,8 @@
     <file src="Config/Compiler.editorconfig" target="Config/"/>
     <file src="Config/Global.editorconfig" target="Config/"/>
     <file src="Config/NamingConvention.editorconfig" target="Config/"/>
+    <file src="Config/Rider.editorconfig" target="Config/"/>
+    <file src="Config/Rules.props" target="Config/"/>
     <file src="Config/default.runsettings" target="Config/"/>
 
     <file src="../LICENSE.txt" target=""/>

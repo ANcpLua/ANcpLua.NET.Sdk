@@ -10,8 +10,11 @@ src/
     Common/             # Core .props/.targets files
     Enforcement/        # Policy enforcement, determinism, version checks
   Config/               # Flat layout since v3.3.0 (was nested in Analyzers/Style/BannedSymbols/)
-                        #   - Analyzer.*.editorconfig   (per-analyzer rule tuning)
-                        #   - Global.editorconfig       (is_global=true, authoritative)
+                        #   - Rules.props               (the shared rule set: properties + the files below;
+                        #                                docs/specs/shared-rule-set.md)
+                        #   - Rider.editorconfig        (Rider's inspections: on with a fix, or off with a reason)
+                        #   - Analyzer.*.editorconfig   (per-analyzer rules; NetAnalyzers is curated the same way)
+                        #   - Global.editorconfig       (compiler diagnostics and the IDE rules decided by hand)
                         #   - CodingStyle / NamingConvention / Compiler
                         #   - ANcpLua.NET.Sdk.*.editorconfig (per-variant)
                         #   - BannedSymbols[.NewtonsoftJson].txt
