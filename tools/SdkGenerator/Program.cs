@@ -58,11 +58,14 @@ static FullPath GetRootFolderPath()
     var path = FullPath.CurrentDirectory();
     while (!path.IsEmpty)
     {
-        if (Directory.Exists(path / ".git"))
+        // In a regular checkout `.git` is a directory; in a worktree it is a
+        // file pointing at the real gitdir. Accept both so worktree layouts work.
+        var gitMarker = path / ".git";
+        if (Directory.Exists(gitMarker) || File.Exists(gitMarker))
             return path;
 
         path = path.Parent;
     }
 
-    return path.IsEmpty ? throw new InvalidOperationException("Cannot find the root folder") : path;
+    throw new InvalidOperationException("Cannot find the root folder");
 }
