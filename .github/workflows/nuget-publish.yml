@@ -59,7 +59,7 @@ jobs:
         with:
           name: generated
           path: generated.patch
-          retention-days: 1
+          retention-days: 7
       - name: Version
         id: version
         run: echo "version=$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")" >> "$GITHUB_OUTPUT"
@@ -69,7 +69,7 @@ jobs:
           name: nuget
           path: artifacts/*.nupkg
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   test:
     needs: pack
@@ -127,21 +127,33 @@ jobs:
         id: decide
         run: |
           tag="v$VERSION"
+          stable() { git tag --list 'v*' "$@" | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1; }
           if owner=$(git rev-list -n 1 "$tag" 2>/dev/null); then
-            if [ "$owner" != "$GITHUB_SHA" ]; then
+            bot_child=false
+            if [ "$(git rev-parse -q --verify "$owner^" || true)" = "$GITHUB_SHA" ] && [ "$(git log -1 --format=%ae "$owner")" = '41898282+github-actions[bot]@users.noreply.github.com' ]; then
+              bot_child=true
+            fi
+            if [ "$owner" != "$GITHUB_SHA" ] && [ "$bot_child" != true ]; then
               echo "::error::$tag already belongs to $owner. Raise VERSION above the highest release and push."
               exit 1
             fi
-            echo "::notice::$tag is this commit: publishing again, nuget.org keeps what it already has."
+            # A re-run: the tag is on this commit or on the commit of its regenerated files.
+            echo "::notice::$tag exists for this commit: pushing again, nuget.org keeps what it already has."
             echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          highest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          highest=$(stable)
+          if [ -n "$highest" ] && git merge-base --is-ancestor HEAD "$highest"; then
+            echo "::notice::Nothing to publish: $highest already contains this commit."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -n "$highest" ] && [ "$(printf '%s\n' "${highest#v}" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
             echo "::error::$VERSION is below the highest release $highest. Raise VERSION above it and push."
             exit 1
           fi
-          last=$(git tag --list 'v*' --merged HEAD --sort=-v:refname | head -n 1)
+          last=$(stable --merged HEAD)
           # Everything reaches a package except these paths.
           changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
             ':!docs' ':!tests' ':!tools' ':!.github' ':!renovate.json' \
@@ -184,22 +196,28 @@ jobs:
       # regenerated files on top of it. If main moved on meanwhile, the next run commits them.
       - name: Commit the regenerated files
         id: commit
-        if: steps.decide.outputs.publish == 'true'
+        if: steps.decide.outputs.publish == 'true' && steps.decide.outputs.tagged != 'true'
         run: |
           target="$GITHUB_SHA"
           if [ "$GENERATED" = true ]; then
             git apply --index generated.patch
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -q -m "Regenerate generated files for $VERSION" -m "The publish run for $GITHUB_SHA packed these files; SdkGenerator and ConfigFilesGenerator wrote them from the inputs of that commit."
-            if git push -q origin HEAD:refs/heads/main; then
-              target=$(git rev-parse HEAD)
+            git fetch -q origin main
+            if [ "$(git rev-parse -q --verify origin/main^ || true)" = "$GITHUB_SHA" ] && [ "$(git rev-parse 'origin/main^{tree}')" = "$(git write-tree)" ]; then
+              # An earlier attempt of this run pushed the regenerated files already.
+              target=$(git rev-parse origin/main)
             else
-              echo "::notice::main moved on; the next run commits the regenerated files."
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                commit -q -m "Regenerate generated files for $VERSION" -m "The publish run for $GITHUB_SHA packed these files; SdkGenerator and ConfigFilesGenerator wrote them from the inputs of that commit."
+              if git push -q origin HEAD:refs/heads/main; then
+                target=$(git rev-parse HEAD)
+              else
+                echo "::warning::The regenerated files could not be pushed (main moved on, or the push failed). The tag goes on $GITHUB_SHA; the next run commits them."
+              fi
             fi
           fi
           echo "target=$target" >> "$GITHUB_OUTPUT"
       - name: Tag and release
-        if: steps.decide.outputs.publish == 'true'
+        if: steps.decide.outputs.publish == 'true' && steps.decide.outputs.tagged != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ steps.commit.outputs.target }}
