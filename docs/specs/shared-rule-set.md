@@ -260,6 +260,14 @@ could have gone unnoticed.
 What the repository then removes: keys in its own `.editorconfig` and `.globalconfig` that the set
 decides the same way. What it keeps: its deviations.
 
+A code-style option with a severity suffix, such as `csharp_style_prefer_switch_expression =
+true:suggestion`, decides that rule's severity in a build over its `dotnet_diagnostic.<id>.severity`
+key: probed on SDK 11.0.101 with IDE0066 (ANcpLua.Analyzers, WP8, 2026-12-10), the suffix
+`suggestion` or `silent` silenced the rule even next to `severity = warning`. The set's own files use
+no suffix. A repository keeps no suffixed option for a rule the set turns on, or it lowers that rule
+without a visible key; the options of IDE0044, IDE0059, IDE0060, IDE0062, IDE0066, IDE0250, IDE0251
+and IDE1005 are the ones to look for.
+
 A repository whose gate treats warnings as errors takes the set and fixes what it reports in one
 change: the first Release or CI build with the set fails on those findings until they are fixed
 (for nami, the 32 of A8). PRD R11 orders it that way.
