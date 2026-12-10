@@ -50,6 +50,7 @@ dotnet test tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
 
 # Pack all 4 NuGet packages to artifacts/ (stamps the version into Version.props first)
 pwsh ./build.ps1 -Version <x.y.z>   # local pack only; CI computes the version (see "Releasing")
+#   build.ps1 writes that version into src/Build/Common/Version.props: `git checkout` the file after
 #   or a single package: dotnet pack src/ANcpLua.NET.Sdk.csproj -c Release -o artifacts
 
 # Regenerate GENERATED files after changing their inputs (do not hand-edit the outputs):
@@ -205,8 +206,9 @@ ecosystem and is shipped *inside* the NuGet packages, flowing into every consume
 
 ### Cross-repo awareness — was passiert, wenn du Versionen anfasst
 
-Die drei Repos bilden eine Bootstrap-Kette: `Roslyn.Utilities → NET.Sdk → Analyzers`
-(ANcpLua.Agents ist seit 2026-12-10 archiviert).
+Versionen fließen `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`: Analyzers bündelt
+Roslyn.Utilities, das SDK injiziert Analyzers. Roslyn.Utilities und Analyzers bauen ihrerseits mit
+einer veröffentlichten SDK-Version (ANcpLua.Agents ist seit 2026-12-10 archiviert).
 Truth-Source für Paket-Versionen ist **`src/Build/Common/Version.props`**, in die SDK-Packages
 gepackt und in jedes Consumer-Projekt geladen. Ein lokales `Version.props` (sofern vorhanden)
 wird *nach* der SDK-Datei importiert (last-wins) — um lokal AHEAD der publizierten SDK zu pinnen.
@@ -219,7 +221,8 @@ Bevor du eine Variable bumpst:
   `<!-- renovate: datasource=nuget depName=<Paket-Id> -->` steht (Custom Manager im Preset
   `ANcpLua/github-settings-automation`): es sieht nur indizierte Versionen und merged Minor und Patch
   von `ANcpLua.*`, wenn die CI grün ist. So läuft `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`
-  ohne Handgriff (seit 2026-12-10). Eine neue Variable für ein eigenes Paket bekommt diesen Kommentar.
+  ohne Handgriff (seit 2026-12-10). Hier trägt ihn heute nur `ANcpLuaAnalyzersVersion`; die übrigen
+  Pins hebt ein Agent. Eine neue Variable für ein eigenes Paket bekommt diesen Kommentar.
 - **Self-Reference zeigt auf last-PUBLISHED.** Eine Variable für das *eigene* Paket des Repos
   muss auf die zuletzt publizierte Version zeigen, nicht auf die hochkommende — beim Restore
   (vor Pack) existiert die neue Version noch nicht; CI stampt sie per `-p:Version=X.Y.Z`.
@@ -281,6 +284,15 @@ stays because nuget.org's trusted publishing policy names it.
   (a version bump in `Version.props` changes the help links in `Analyzer.ANcpLua.Analyzers.editorconfig`,
   for one), the tests read the regenerated files too, and on `main` the publish job commits them as
   github-actions[bot] and tags that commit. Pull after a dependency bump before editing `src/Config`.
+  ConfigFilesGenerator resolves a package that `Version.props` does not pin to its newest version on
+  nuget.org, prereleases included, so an upstream release alone can change generated files; the next
+  push then publishes and commits them. `lint_config` did the same before 2026-12-10 and made no such
+  commit in the 60 days before.
+- To see what a push shipped, read the run's notice ("Published X.Y.Z from …" or "Nothing to
+  publish"; `gh run list --commit <sha> --workflow nuget-publish.yml`), or `git tag --contains <sha>`
+  for the first release that carries the commit. nuget.org's flat-container index lists a new version
+  some minutes after the push (ANcpLua.NET.Sdk 5.1.1 was not listed ten minutes after, 2026-12-10). A
+  cancelled run on `main` is one that a newer push replaced, not a failure.
 - The run fails with the fix in its message when `VERSION` is below the highest release or when the
   version's tag belongs to another commit.
 - The consumers are the ANcpLua repositories, so the SDK keeps no shims or backports for anyone

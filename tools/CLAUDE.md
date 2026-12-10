@@ -45,6 +45,9 @@ authors' default severity.
 | SdkGenerator         | After modifying SDK import structure or adding new variants |
 | ConfigFilesGenerator | After updating analyzer package versions in Version.props   |
 
+CI runs both before every pack and, on `main`, commits what they change
+(`.github/workflows/nuget-publish.yml`). Run them yourself to see the result before a push.
+
 ## Implementation Notes
 
 All tools:
