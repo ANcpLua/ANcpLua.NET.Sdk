@@ -219,8 +219,9 @@ Bevor du eine Variable bumpst:
   auf nuget.org liegt, scheitert *jeder* Restore mit `NU1102` — auch die SDK-eigenen Tests
   (sie packen ein Sample-Projekt und builden es). Renovate zieht eine Variable nach, über der
   `<!-- renovate: datasource=nuget depName=<Paket-Id> -->` steht (Custom Manager im Preset
-  `ANcpLua/github-settings-automation`): es sieht nur indizierte Versionen und merged Minor und Patch
-  von `ANcpLua.*`, wenn die CI grün ist. So läuft `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`
+  `ANcpLua/github-settings-automation`, archiviert): es sieht nur indizierte Versionen und merged
+  Updates von `ANcpLua.*`, Majors eingeschlossen (seit Preset `2d901f8`), wenn die CI grün ist; ein
+  Consumer, den ein Major bricht, bleibt rot. So läuft `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`
   ohne Handgriff (seit 2026-12-10). Hier trägt ihn heute nur `ANcpLuaAnalyzersVersion`; die übrigen
   Pins hebt ein Agent. Eine neue Variable für ein eigenes Paket bekommt diesen Kommentar.
 - **Self-Reference zeigt auf last-PUBLISHED.** Eine Variable für das *eigene* Paket des Repos
