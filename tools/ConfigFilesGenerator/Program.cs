@@ -95,6 +95,10 @@ HashSet<string> curatedAnalyzerPackages = new(StringComparer.OrdinalIgnoreCase)
 
 var rootFolder = GetRootFolderPath();
 var msbuildProperties = LoadMsBuildProperties(rootFolder);
+// A PackageReference without a version gets it from Central Package Management, as a build would.
+// Without this the generator took the newest version on nuget.org, prereleases included, so an
+// upstream release alone changed generated files (seen for Microsoft.CodeAnalysis.CSharp, 2026-12-10).
+var centralPackageVersions = LoadCentralPackageVersions(rootFolder / "Directory.Packages.props");
 
 // Pin SDK-injected analyzers to the versions declared in Version.props so the
 // generator always refreshes the configs the SDK actually ships, regardless of
@@ -787,7 +791,7 @@ IEnumerable<(string Id, string? Version)> GetReferencedNuGetPackages()
     var emittedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var (name, rawVersion) in ScanNuGetPackageReferences(rootFolder / "src"))
     {
-        var version = rawVersion;
+        var version = rawVersion ?? centralPackageVersions.GetValueOrDefault(name);
         if (version is not null && version.Contains("$(", StringComparison.Ordinal))
         {
             version = ResolveMsBuildProperty(version, msbuildProperties);
@@ -805,6 +809,19 @@ IEnumerable<(string Id, string? Version)> GetReferencedNuGetPackages()
     foreach (var (packageId, version) in injectedAnalyzerVersions)
         if (emittedIds.Add(packageId))
             yield return (packageId, version);
+}
+
+static Dictionary<string, string> LoadCentralPackageVersions(FullPath directoryPackagesProps)
+{
+    var versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    if (!File.Exists(directoryPackagesProps))
+        return versions;
+
+    foreach (var element in XDocument.Load(directoryPackagesProps).Descendants("PackageVersion"))
+        if (element.Attribute("Include")?.Value is { Length: > 0 } id && element.Attribute("Version")?.Value is { Length: > 0 } version)
+            versions[id] = version;
+
+    return versions;
 }
 
 static IEnumerable<(string Name, string? Version)> ScanNuGetPackageReferences(FullPath sourceDirectory)
