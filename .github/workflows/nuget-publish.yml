@@ -3,8 +3,10 @@ name: publish
 # A push to main is packed, tested on Linux, Windows and macOS, and published when the diff since the
 # last release reaches a package. VERSION holds MAJOR.MINOR; the patch is the number of commits since
 # VERSION last changed, so each commit has one version and a re-run publishes that same version.
-# A pull request runs everything except publish. The file keeps its name: nuget.org's trusted
-# publishing policy names it.
+# A pull request runs everything except publish. Generated files that lag their inputs (a version bump
+# in Version.props changes them) are regenerated before packing, and on main the publish job commits
+# them, so a Renovate bump needs no agent. The file keeps its name: nuget.org's trusted publishing
+# policy names it.
 
 on:
   push:
@@ -28,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      generated: ${{ steps.generated.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -37,15 +40,26 @@ jobs:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/Directory.Packages.props'
-      - name: Generated files match their generators
+      - name: Generated files
+        id: generated
         run: |
           dotnet run --project tools/SdkGenerator
           dotnet run --project tools/ConfigFilesGenerator
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --porcelain
-            echo "::error::Generated files differ from this commit. Run 'dotnet run --project tools/SdkGenerator' and 'dotnet run --project tools/ConfigFilesGenerator', then commit what they change."
-            exit 1
+          git add -A src/Config src/Sdk
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --cached --stat
+            git diff --cached --binary > generated.patch
+            echo "::notice::Generated files lag their inputs; the packages use the regenerated ones, and on main the publish job commits them."
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - if: steps.generated.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: generated
+          path: generated.patch
+          retention-days: 1
       - name: Version
         id: version
         run: echo "version=$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")" >> "$GITHUB_OUTPUT"
@@ -70,6 +84,13 @@ jobs:
         with:
           name: nuget
           path: artifacts
+      # The tests read src/Config, so they see the regenerated files the packages carry.
+      - if: needs.pack.outputs.generated == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: generated
+      - if: needs.pack.outputs.generated == 'true'
+        run: git apply generated.patch
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
@@ -97,6 +118,7 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ needs.pack.outputs.version }}
+      GENERATED: ${{ needs.pack.outputs.generated }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -124,7 +146,7 @@ jobs:
           changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
             ':!docs' ':!tests' ':!tools' ':!.github' ':!renovate.json' \
             ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
-          if [ -z "$changed" ]; then
+          if [ -z "$changed" ] && [ "$GENERATED" != true ]; then
             echo "::notice::Nothing to publish: no change since $last reaches a package."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
@@ -154,10 +176,33 @@ jobs:
           for package in artifacts/*.nupkg; do
             dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
           done
-      - name: Tag and release this commit
+      - if: steps.decide.outputs.publish == 'true' && env.GENERATED == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: generated
+      # The tag goes on the commit whose files the packages carry: this one, or the commit of the
+      # regenerated files on top of it. If main moved on meanwhile, the next run commits them.
+      - name: Commit the regenerated files
+        id: commit
+        if: steps.decide.outputs.publish == 'true'
+        run: |
+          target="$GITHUB_SHA"
+          if [ "$GENERATED" = true ]; then
+            git apply --index generated.patch
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "Regenerate generated files for $VERSION" -m "The publish run for $GITHUB_SHA packed these files; SdkGenerator and ConfigFilesGenerator wrote them from the inputs of that commit."
+            if git push -q origin HEAD:refs/heads/main; then
+              target=$(git rev-parse HEAD)
+            else
+              echo "::notice::main moved on; the next run commits the regenerated files."
+            fi
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+      - name: Tag and release
         if: steps.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ steps.commit.outputs.target }}
         run: |
-          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
-          echo "::notice::Published $VERSION from $GITHUB_SHA."
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target "$TARGET" --generate-notes --title "v$VERSION"
+          echo "::notice::Published $VERSION from $TARGET."

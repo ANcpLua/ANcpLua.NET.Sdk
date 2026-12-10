@@ -215,9 +215,11 @@ Bevor du eine Variable bumpst:
 
 - **Truth fließt durch GlobalPackageReference.** Zeigt Truth auf eine Version, die noch nicht
   auf nuget.org liegt, scheitert *jeder* Restore mit `NU1102` — auch die SDK-eigenen Tests
-  (sie packen ein Sample-Projekt und builden es). Reihenfolge: erst das andere Repo auf `main`
-  pushen und warten, bis sein Run die Version veröffentlicht hat (eine Notice im Run nennt sie),
-  dann Truth nachziehen.
+  (sie packen ein Sample-Projekt und builden es). Renovate zieht eine Variable nach, über der
+  `<!-- renovate: datasource=nuget depName=<Paket-Id> -->` steht (Custom Manager im Preset
+  `ANcpLua/github-settings-automation`): es sieht nur indizierte Versionen und merged Minor und Patch
+  von `ANcpLua.*`, wenn die CI grün ist. So läuft `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`
+  ohne Handgriff (seit 2026-12-10). Eine neue Variable für ein eigenes Paket bekommt diesen Kommentar.
 - **Self-Reference zeigt auf last-PUBLISHED.** Eine Variable für das *eigene* Paket des Repos
   muss auf die zuletzt publizierte Version zeigen, nicht auf die hochkommende — beim Restore
   (vor Pack) existiert die neue Version noch nicht; CI stampt sie per `-p:Version=X.Y.Z`.
@@ -274,8 +276,13 @@ stays because nuget.org's trusted publishing policy names it.
   the commits. Nothing reads a version from a tag, so a push needs no tag and no wait for a running
   publish: runs on `main` go one at a time, and a queued run that a newer push replaces ships with
   that newer run.
-- The run fails with the fix in its message when generated files differ from their generators, when
-  `VERSION` is below the highest release, or when the version's tag belongs to another commit.
+- Generated files follow their inputs without anyone running the generators. The pack job runs
+  SdkGenerator and ConfigFilesGenerator and packs what they write; when that differs from the commit
+  (a version bump in `Version.props` changes the help links in `Analyzer.ANcpLua.Analyzers.editorconfig`,
+  for one), the tests read the regenerated files too, and on `main` the publish job commits them as
+  github-actions[bot] and tags that commit. Pull after a dependency bump before editing `src/Config`.
+- The run fails with the fix in its message when `VERSION` is below the highest release or when the
+  version's tag belongs to another commit.
 - The consumers are the ANcpLua repositories, so the SDK keeps no shims or backports for anyone
   else (2026-12-10). A change that takes something away raises the major in `VERSION` and gets a
   "Moving to N.0" section in `README.md`: what went, why and what to do instead, for the agent that
