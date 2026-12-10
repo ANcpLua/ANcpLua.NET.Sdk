@@ -208,7 +208,10 @@ ecosystem and is shipped *inside* the NuGet packages, flowing into every consume
 
 Versionen fließen `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`: Analyzers bündelt
 Roslyn.Utilities, das SDK injiziert Analyzers. Roslyn.Utilities und Analyzers bauen ihrerseits mit
-einer veröffentlichten SDK-Version (ANcpLua.Agents ist seit 2026-12-10 archiviert).
+einer veröffentlichten SDK-Version (ANcpLua.Agents ist seit 2026-12-10 archiviert). Ein Bump
+dieser SDK-Version allein veröffentlicht dort nichts. Sonst liefe die Kette im Kreis, und jedes
+SDK-Release zöge ein Roslyn.Utilities- und ein Analyzers-Release nach sich, ohne geänderten Code
+(beobachtet 2026-12-10, behoben in Roslyn.Utilities `f2f6789` und Analyzers `6b6d79f`).
 Truth-Source für Paket-Versionen ist **`src/Build/Common/Version.props`**, in die SDK-Packages
 gepackt und in jedes Consumer-Projekt geladen. Ein lokales `Version.props` (sofern vorhanden)
 wird *nach* der SDK-Datei importiert (last-wins) — um lokal AHEAD der publizierten SDK zu pinnen.
@@ -222,8 +225,12 @@ Bevor du eine Variable bumpst:
   `ANcpLua/renovate-config`, seit 2026-12-10 dort): es sieht nur indizierte Versionen und merged
   Updates von `ANcpLua.*`, Majors eingeschlossen (seit Preset `2d901f8`), wenn die CI grün ist; ein
   Consumer, den ein Major bricht, bleibt rot. So läuft `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`
-  ohne Handgriff (seit 2026-12-10). Hier trägt ihn heute nur `ANcpLuaAnalyzersVersion`; die übrigen
-  Pins hebt ein Agent. Eine neue Variable für ein eigenes Paket bekommt diesen Kommentar.
+  ohne Handgriff (seit 2026-12-10; vorher las das Preset einen nackten Wert wie `3.0.1` mit
+  `nuget`-Versioning als „≥ 3.0.1“ und schlug nie ein Update vor, Fix renovate-config `a9e36e4`).
+  Hier tragen den Kommentar alle Pins mit einem festen Wert außer `DotNetSdkVersion`,
+  `RoslynVersion` und `RoslynAnalyzersVersion`: die hebt ein Agent zusammen mit dem SDK-Band in
+  `global.json` (der Kommentar über ihnen in `Version.props` sagt warum). Eine neue Variable bekommt
+  den Kommentar.
 - **Self-Reference zeigt auf last-PUBLISHED.** Eine Variable für das *eigene* Paket des Repos
   muss auf die zuletzt publizierte Version zeigen, nicht auf die hochkommende — beim Restore
   (vor Pack) existiert die neue Version noch nicht; CI stampt sie per `-p:Version=X.Y.Z`.

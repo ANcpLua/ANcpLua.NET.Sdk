@@ -8,6 +8,14 @@
     <ANcpSdkPackageVersion>999.9.9</ANcpSdkPackageVersion>
   </PropertyGroup>
 
+  <!--
+    No renovate comment on DotNetSdkVersion, RoslynVersion and RoslynAnalyzersVersion: they move
+    together with the .NET SDK band. A Microsoft.CodeAnalysis.CSharp newer than the compiler in the
+    consumers' SDK fails their source generators with CS9057, and NetAnalyzersVersion takes
+    DotNetSdkVersion as a package version. An agent raises the three when global.json moves to a
+    new band (2026-12-10). The other literal versions carry the comment and Renovate raises them,
+    except the Microsoft.Agents.AI pins: the preset's regex reads no element with a Condition.
+  -->
   <PropertyGroup Label=".NET SDK">
     <DotNetSdkVersion>11.0.101</DotNetSdkVersion>
     <DotNetSdkRollForward>latestMinor</DotNetSdkRollForward>
@@ -19,25 +27,36 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Reference Assemblies">
+    <!-- renovate: datasource=nuget depName=Basic.Reference.Assemblies.Net110 -->
     <BasicReferenceAssembliesVersion>1.8.15</BasicReferenceAssembliesVersion>
   </PropertyGroup>
 
   <PropertyGroup Label="Meziantou">
+    <!-- renovate: datasource=nuget depName=Meziantou.Framework -->
     <MeziantouFrameworkVersion>6.0.4</MeziantouFrameworkVersion>
+    <!-- renovate: datasource=nuget depName=Meziantou.Framework.FullPath -->
     <MeziantouFullPathVersion>3.0.4</MeziantouFullPathVersion>
+    <!-- renovate: datasource=nuget depName=Meziantou.Framework.ProcessWrapper -->
     <MeziantouProcessWrapperVersion>2.0.4</MeziantouProcessWrapperVersion>
+    <!-- renovate: datasource=nuget depName=Meziantou.Framework.TemporaryDirectory -->
     <MeziantouTemporaryDirectoryVersion>3.0.4</MeziantouTemporaryDirectoryVersion>
   </PropertyGroup>
 
   <PropertyGroup Label="Testing">
+    <!-- renovate: datasource=nuget depName=xunit.v3.mtp-v2 -->
     <XunitV3Version>4.0.0</XunitV3Version>
+    <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
     <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
+    <!-- renovate: datasource=nuget depName=AwesomeAssertions.Analyzers -->
     <AwesomeAssertionsAnalyzersVersion>9.0.8</AwesomeAssertionsAnalyzersVersion>
   </PropertyGroup>
 
   <PropertyGroup Label="MTP Extensions">
+    <!-- renovate: datasource=nuget depName=Microsoft.Testing.Platform -->
     <MTPExtensionsVersion>2.4.0</MTPExtensionsVersion>
+    <!-- renovate: datasource=nuget depName=Microsoft.Testing.Extensions.CodeCoverage -->
     <CodeCoverageVersion>18.11.0</CodeCoverageVersion>
+    <!-- renovate: datasource=nuget depName=GitHubActionsTestLogger -->
     <GitHubActionsLoggerMTPVersion>3.0.5</GitHubActionsLoggerMTPVersion>
   </PropertyGroup>
 
@@ -51,13 +70,17 @@
     <!-- renovate: datasource=nuget depName=ANcpLua.Analyzers -->
     <ANcpLuaAnalyzersVersion>3.1.0</ANcpLuaAnalyzersVersion>
     <NetAnalyzersVersion Condition="'$(NetAnalyzersVersion)' == ''">$(DotNetSdkVersion)</NetAnalyzersVersion>
+    <!-- renovate: datasource=nuget depName=Microsoft.Sbom.Targets -->
     <SbomTargetsVersion>4.1.5</SbomTargetsVersion>
+    <!-- renovate: datasource=nuget depName=Microsoft.CodeAnalysis.BannedApiAnalyzers -->
     <BannedApiAnalyzersVersion>5.6.0</BannedApiAnalyzersVersion>
   </PropertyGroup>
 
   <PropertyGroup Label="Microsoft.Extensions">
+    <!-- renovate: datasource=nuget depName=Microsoft.Extensions.DependencyInjection -->
     <MicrosoftExtensionsVersion>11.0.1</MicrosoftExtensionsVersion>
     <!-- The .NET runtime servicing line: one value for every package that ships with it. -->
+    <!-- renovate: datasource=nuget depName=Microsoft.Bcl.AsyncInterfaces -->
     <DotNetRuntimeVersion>11.0.1</DotNetRuntimeVersion>
     <AspNetCoreVersion>$(DotNetRuntimeVersion)</AspNetCoreVersion>
     <MicrosoftBclAsyncInterfacesVersion>$(DotNetRuntimeVersion)</MicrosoftBclAsyncInterfacesVersion>
@@ -67,7 +90,9 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Build Tools">
+    <!-- renovate: datasource=nuget depName=NuGet.Packaging -->
     <NuGetVersion>7.9.0</NuGetVersion>
+    <!-- renovate: datasource=nuget depName=MSBuild.StructuredLogger -->
     <MSBuildStructuredLoggerVersion>2.3.246</MSBuildStructuredLoggerVersion>
   </PropertyGroup>
 
