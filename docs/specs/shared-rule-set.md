@@ -238,6 +238,20 @@ Without central package management the same line is a
 the project file, so a project file can still change them. 4.2.1 is the first published version with
 the set.
 
+A `GlobalPackageReference` reaches every project that imports `Directory.Packages.props`, not only
+the C# ones. On nami (2026-12-10, RefTrace's WP3) the JavaScript project `nami.mcp.esproj` then
+failed its restore with NU1012, "Platform version is not present for one or more target frameworks"
+(learn.microsoft.com/nuget/reference/errors-and-warnings/nu1012), and restored again once the
+reference carried a condition:
+
+```xml
+<GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="5.0.0"
+                        Condition="'$(MSBuildProjectExtension)' != '.esproj'" />
+```
+
+A repository with other project types that are not C# leaves them out the same way; the set has
+nothing to say about them.
+
 The package is the SDK's own, used two ways, instead of a fifth package. The publish workflow pushes
 four package ids through a trusted-publishing login; whether that policy accepts a new id is not
 known here, and the workflow's push loop ends with the last push's exit code, so a refused fifth id
