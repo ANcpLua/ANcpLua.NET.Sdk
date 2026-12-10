@@ -1,7 +1,7 @@
 <Project>
   <!--
-    ANcpSdkPackageVersion is a placeholder stamped at pack time by build.ps1 from the
-    CI-computed version (see .github/workflows/nuget-publish.yml compute_version job).
+    ANcpSdkPackageVersion is a placeholder stamped at pack time by build.ps1 with the version
+    CI computes: VERSION plus the commit count since VERSION changed (nuget-publish.yml).
     Do not set a real version here — the placeholder is intentional.
   -->
   <PropertyGroup Label="SDK Version (Auto-generated)">

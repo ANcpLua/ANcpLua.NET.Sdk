@@ -1,336 +1,163 @@
 name: publish
+
+# A push to main is packed, tested on Linux, Windows and macOS, and published when the diff since the
+# last release reaches a package. VERSION holds MAJOR.MINOR; the patch is the number of commits since
+# VERSION last changed, so each commit has one version and a re-run publishes that same version.
+# A pull request runs everything except publish. The file keeps its name: nuget.org's trusted
+# publishing policy names it.
+
 on:
   push:
-    branches:
-      - "main"
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  group: publish-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
 
 env:
-  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
   DOTNET_NOLOGO: true
-  NUGET_DIRECTORY: ${{ github.workspace}}/artifacts
-
-defaults:
-  run:
-    shell: pwsh
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
 
 jobs:
-  lint_config:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      build_sha: ${{ steps.build_sha.outputs.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          # A push or a manual run takes the commit the run was started for, not the branch:
-          # main can have moved on while the run waited in the queue. A pull request takes its
-          # head branch, so that a self-heal commit can be pushed to it.
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
-        with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: '**/Directory.Packages.props'
-      - name: Create artifacts directory
-        run: mkdir -p artifacts
-      - run: dotnet run --project=tools/ConfigFilesGenerator/ConfigFilesGenerator.csproj
-      - name: Check for changes
-        id: check_changes
-        run: |
-          # Deliberately NOT `git diff --exit-code`. GitHub wraps every pwsh step as
-          # `. 'script.ps1'` and appends `exit $LASTEXITCODE`, so a git command that exits 1
-          # to signal "there is a diff" fails the whole step *after* the output is set —
-          # which is why this gate could never reach the commit step below and had to be
-          # healed by hand (Roslyn 5.9 adding IDE0410, 2026-08-27).
-          # `git status --porcelain` reports the same drift while always exiting 0, and it
-          # also lists untracked files, which `git diff` misses but `git add -A` would commit.
-          $changes = git status --porcelain
-          if ([string]::IsNullOrWhiteSpace($changes)) {
-            Write-Host "Generated config files are up to date."
-            "has_changes=false" >> $env:GITHUB_OUTPUT
-          } else {
-            Write-Host "Generated config files drifted:"
-            Write-Host $changes
-            "has_changes=true" >> $env:GITHUB_OUTPUT
-          }
-      - name: Commit and push changes
-        if: steps.check_changes.outputs.has_changes == 'true' && github.repository == 'ANcpLua/ANcpLua.NET.Sdk'
-        env:
-          # Via env, never interpolated into the script body: head_ref is the PR author's
-          # branch name and a fork can name a branch almost anything, so `${{ }}` inline
-          # would be a script-injection sink.
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "Update configuration files"
-          if ($LASTEXITCODE -ne 0) { throw "git commit failed" }
-
-          # Push by explicit refspec: `ref:` above checks out a branch name, but a bare
-          # `git push` still needs the branch to have an upstream. Retry on rejection so a
-          # concurrent merge into the branch doesn't turn a self-heal into a red build.
-          $branch = $env:BRANCH
-          foreach ($attempt in 1..3) {
-            git push origin "HEAD:refs/heads/$branch"
-            if ($LASTEXITCODE -eq 0) {
-              Write-Host "Pushed regenerated config files to $branch."
-              exit 0
-            }
-            Write-Host "Push rejected (attempt $attempt of 3) - rebasing onto origin/$branch"
-            git fetch origin $branch
-            if ($LASTEXITCODE -ne 0) { throw "git fetch failed" }
-            git rebase "origin/$branch"
-            if ($LASTEXITCODE -ne 0) { throw "git rebase failed - resolve the config drift by hand" }
-          }
-          throw "Could not push regenerated config files after 3 attempts"
-      - name: Record the commit this run builds
-        id: build_sha
-        run: |
-          # The commit the run was started for, or the self-heal commit pushed on top of it.
-          # create_nuget, test and deploy check out this commit, so a push that arrives while
-          # the run is in progress stays out of its package, its tests and its tag.
-          $sha = git rev-parse HEAD
-          Write-Host "Run started for $env:GITHUB_SHA builds $sha"
-          "sha=$sha" >> $env:GITHUB_OUTPUT
-
-  compute_version:
+  pack:
     runs-on: ubuntu-latest
     outputs:
-      package_version: ${{ steps.compute-version.outputs.package_version }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          fetch-tags: true
-      - id: compute-version
-        run: |
-            $LatestTag = git describe --tags --abbrev=0 2>$null
-            if ($LatestTag -and $LatestTag -match '^v([0-9]+)\.([0-9]+)\.([0-9]+)$')
-            {
-                $Major = [int]$Matches[1]
-                $Minor = [int]$Matches[2]
-                $Patch = [int]$Matches[3]
-
-                # If HEAD is exactly the tag, reuse the version; otherwise bump patch
-                $ExactTag = git tag --points-at HEAD | Where-Object { $_ -eq $LatestTag }
-                if ($ExactTag) {
-                    $NewVersion = "$Major.$Minor.$Patch"
-                    Write-Host "HEAD is tagged $LatestTag — using version: $NewVersion"
-                } else {
-                    $Patch++
-                    $NewVersion = "$Major.$Minor.$Patch"
-                    Write-Host "Commits after $LatestTag — bumped to: $NewVersion"
-                }
-            }
-            else
-            {
-                try
-                {
-                    $(Invoke-WebRequest "https://www.nuget.org/api/v2/package/ANcpLua.NET.Sdk/").BaseResponse.RequestMessage.RequestUri -match "ANcpLua\.net\.sdk\.(\d+)\.(\d+)\.(\d+)\.nupkg"
-                    $Major = [int]$Matches.1
-                    $Minor = [int]$Matches.2
-                    $Patch = [int]$Matches.3 + 1
-                    $NewVersion = "$Major.$Minor.$Patch"
-                }
-                catch
-                {
-                    $NewVersion = "1.1.3"
-                }
-            }
-
-            Write-Host "New version: $NewVersion"
-            "package_version=$NewVersion" >> $env:GITHUB_OUTPUT
-
-  create_nuget:
-    # lint_config must land BEFORE packing. It used to run in parallel, so on a drift run
-    # it would commit the regenerated src/Config/*.editorconfig while this job packed the
-    # stale ones — and deploy would publish that stale package. The self-heal commit is
-    # pushed with GITHUB_TOKEN, which by design triggers no new workflow run, so nothing
-    # would have re-packed it either: the fix would sit on main unreleased.
-    needs: [compute_version, lint_config]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          # The commit lint_config ended on: the one this run was started for, or its
-          # self-heal commit, so that regenerated config is packed. Until 2026-12-10 this was
-          # the branch tip, and a commit pushed while a run was in progress could end up in
-          # that run's package. This must cover workflow_dispatch as well as push: deploy's
-          # gate is `github.ref == 'refs/heads/main'`, which a manual dispatch against main
-          # also satisfies, so restricting this to push would still let a dispatch publish
-          # stale config.
-          # Empty on pull_request to keep the default merge-ref checkout, which fork PRs
-          # depend on (their head branch does not exist in this repo).
-          ref: ${{ github.event_name != 'pull_request' && needs.lint_config.outputs.build_sha || '' }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/Directory.Packages.props'
-      - name: Create artifacts directory
-        run: New-Item -ItemType Directory -Force -Path artifacts
-      - run: ./build.ps1 -Version ${{ needs.compute_version.outputs.package_version }}
+      - name: Generated files match their generators
+        run: |
+          dotnet run --project tools/SdkGenerator
+          dotnet run --project tools/ConfigFilesGenerator
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --porcelain
+            echo "::error::Generated files differ from this commit. Run 'dotnet run --project tools/SdkGenerator' and 'dotnet run --project tools/ConfigFilesGenerator', then commit what they change."
+            exit 1
+          fi
+      - name: Version
+        id: version
+        run: echo "version=$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")" >> "$GITHUB_OUTPUT"
+      - run: pwsh ./build.ps1 -Version ${{ steps.version.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: nuget
+          path: artifacts/*.nupkg
           if-no-files-found: error
           retention-days: 1
-          path: "${{ env.NUGET_DIRECTORY }}/*.nupkg"
 
   test:
+    needs: pack
     strategy:
       fail-fast: false
       matrix:
-        runs-on: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.runs-on }}
-    needs: [create_nuget, compute_version, lint_config]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          # The commit the packages were packed from; a pull request keeps its merge ref.
-          ref: ${{ github.event_name != 'pull_request' && needs.lint_config.outputs.build_sha || '' }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: nuget
-          path: ${{ env.NUGET_DIRECTORY }}
+          path: artifacts
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
           cache: true
           cache-dependency-path: '**/Directory.Packages.props'
-      - run: Get-ChildItem "${{ env.NUGET_DIRECTORY }}/*" -Recurse
-      - run: dotnet --info
-      - run: dotnet nuget locals all --clear
-      # CheckEnforcement is for SDK consumers, not the SDK repo itself
-      # (SDK repo uses Microsoft.NET.Sdk, can't dogfood ANcpLua.NET.Sdk)
+      # CI=true makes the suite take the packed packages from NUGET_DIRECTORY instead of packing its own.
       - run: dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --report-xunit-trx --report-github --results-directory test_results
         env:
-            CI: true
-            NUGET_DIRECTORY: ${{ env.NUGET_DIRECTORY }}
-            PACKAGE_VERSION: ${{ needs.compute_version.outputs.package_version }}
+          CI: true
+          NUGET_DIRECTORY: ${{ github.workspace }}/artifacts
+          PACKAGE_VERSION: ${{ needs.pack.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
+        if: failure()
         with:
-          name: test_results_${{ matrix.runs-on }}
-          retention-days: 1
+          name: test-results-${{ matrix.os }}
           path: test_results
+          retention-days: 7
 
-  deploy:
-    runs-on: ubuntu-latest
-    needs: [create_nuget, lint_config, test, compute_version]
+  publish:
+    needs: [pack, test]
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
+    env:
+      VERSION: ${{ needs.pack.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-          # Match create_nuget: "Must Publish Packages" below diffs HEAD against the previous
-          # tag over src/**, so it must see any self-heal commit too. At the run SHA, a release
-          # whose only change was a regenerated config would be judged "no changes" and skipped.
-          ref: ${{ needs.lint_config.outputs.build_sha }}
-      - name: Check that this job has the commit the run builds
-        shell: bash
-        env:
-          BUILD_SHA: ${{ needs.lint_config.outputs.build_sha }}
+      - name: Anything to publish
+        id: decide
         run: |
-          # An empty output would make the checkout above fall back to its default ref without
-          # a word, and the release step below would tag nothing sensible.
-          head="$(git rev-parse HEAD)"
-          echo "Run started for $GITHUB_SHA, builds $BUILD_SHA, checked out $head"
-          test -n "$BUILD_SHA" && test "$head" = "$BUILD_SHA"
+          tag="v$VERSION"
+          if owner=$(git rev-list -n 1 "$tag" 2>/dev/null); then
+            if [ "$owner" != "$GITHUB_SHA" ]; then
+              echo "::error::$tag already belongs to $owner. Raise VERSION above the highest release and push."
+              exit 1
+            fi
+            echo "::notice::$tag is this commit: publishing again, nuget.org keeps what it already has."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          highest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -n "$highest" ] && [ "$(printf '%s\n' "${highest#v}" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "::error::$VERSION is below the highest release $highest. Raise VERSION above it and push."
+            exit 1
+          fi
+          last=$(git tag --list 'v*' --merged HEAD --sort=-v:refname | head -n 1)
+          # Everything reaches a package except these paths.
+          changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
+            ':!docs' ':!tests' ':!tools' ':!.github' ':!renovate.json' \
+            ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
+          if [ -z "$changed" ]; then
+            echo "::notice::Nothing to publish: no change since $last reaches a package."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Changed since ${last:-the first commit}:"
+            echo "$changed"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.decide.outputs.publish == 'true'
         with:
           name: nuget
-          path: ${{ env.NUGET_DIRECTORY }}
+          path: artifacts
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        if: steps.decide.outputs.publish == 'true'
         with:
           global-json-file: global.json
-          cache: true
-          cache-dependency-path: '**/Directory.Packages.props'
-
-      - name: Must Publish Packages
-        id: has_changes
-        run: |
-          # When HEAD is tagged (release commit), diff against the PREVIOUS tag
-          # to detect changes. Without this, git diff $tag HEAD is always empty.
-          $ExactTag = git describe --tags --exact-match HEAD 2>$null
-          if ($ExactTag) {
-            Write-Host "HEAD is tagged: $ExactTag — finding previous tag"
-            $PreviousTag = git describe --tags --abbrev=0 "$ExactTag~1" 2>$null
-          } else {
-            $PreviousTag = git describe --tags --abbrev=0 2>$null
-          }
-
-          if ($PreviousTag) {
-            Write-Host "Previous tag: $PreviousTag"
-            # tests/**/* is included so test-only fixes (e.g. the CA1852 Sample class seal
-            # for v3.3.1) still count as publishable changes — the earlier omission meant a
-            # green CI silently skipped publish with no signal.
-            # templates/**/* is included so dotnet-new template content edits (consumed at
-            # pack time by ANcpLua.NET.Sdk.Templates) trigger a new Templates package.
-            $Changes = git diff --name-only $PreviousTag HEAD -- '*.nuspec' 'src/**/*' 'tests/**/*' 'templates/**/*'
-          } else {
-            Write-Host "No previous tag found, checking all files"
-            $Changes = $true
-          }
-
-          if ($Changes) {
-            Write-Host "Changes: $Changes"
-            echo "has_changes=true" >> $env:GITHUB_OUTPUT
-            exit 0
-          } else {
-            Write-Host "No changes detected in .nuspec, src/, tests/, or templates/ files"
-            echo "has_changes=false" >> $env:GITHUB_OUTPUT
-            exit 0
-          }
-
-      - name: Authenticate to NuGet (trusted publishing)
-        if: steps.has_changes.outputs.has_changes == 'true'
-        id: nuget-login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        if: steps.decide.outputs.publish == 'true'
+        id: login
         with:
           user: ${{ secrets.NUGET_USER }}
-
-      - name: Publish NuGet packages
-        if: steps.has_changes.outputs.has_changes == 'true'
+      - name: Push to nuget.org
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          Write-Host "Publishing to NuGet.org"
-          $files = Get-ChildItem "${{ env.NUGET_DIRECTORY }}/*" -Recurse -Include *.nupkg
-          foreach ($file in $files) {
-              Write-Host "Pushing: $($file.Name)"
-              & dotnet nuget push "$($file.FullName)" --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
-          }
-
-      - name: Create GitHub release
-        if: steps.has_changes.outputs.has_changes == 'true'
-        shell: bash
+          for package in artifacts/*.nupkg; do
+            dotnet nuget push "$package" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+          done
+      - name: Tag and release this commit
+        if: steps.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.compute_version.outputs.package_version }}
-          BUILD_SHA: ${{ needs.lint_config.outputs.build_sha }}
         run: |
-          # Tag name matches the convention used by the human/CLI (v3.3.1, not 3.3.1).
-          # Older runs used the bare "$VERSION" which created a second tag alongside the
-          # pre-existing vX.Y.Z — see repo tags page for the historical duplicates.
-          TAG="v$VERSION"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists, skipping"
-          else
-            # --target: without it the tag goes onto whatever commit is the head of main at
-            # this moment. On 2026-12-10 the run for c1e83e8 put v4.1.1 on acc1041 that way,
-            # and acc1041's own run then packed 4.1.1 again instead of 4.2.0. The target is
-            # the commit the packages were packed from (lint_config's build_sha). A tag that
-            # already exists (a minor or major, pushed with its commit) stays where it is.
-            gh release create "$TAG" --target "$BUILD_SHA" --generate-notes --title "$TAG"
-          fi
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target "$GITHUB_SHA" --generate-notes --title "v$VERSION"
+          echo "::notice::Published $VERSION from $GITHUB_SHA."

@@ -12,7 +12,8 @@ policy enforcement, and analyzer injection that consuming `.csproj`s opt into wi
 ## Framework conventions
 
 Branch protection, auto-merge, release flow, and the cross-repo bootstrap rules for
-the four ANcpLua framework repos are documented once at
+the three ANcpLua framework repos (ANcpLua.Roslyn.Utilities, this SDK, ANcpLua.Analyzers) are
+documented once at
 [ANcpLua/renovate-config](https://github.com/ANcpLua/renovate-config#ancplua-framework-conventions--renovate-config).
 This file documents conventions specific to *this* repo only.
 
@@ -48,7 +49,7 @@ dotnet test tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
 #     --filter-method "*BannedApi*"     --filter-class "*MtpDetectionTests"
 
 # Pack all 4 NuGet packages to artifacts/ (stamps the version into Version.props first)
-pwsh ./build.ps1 -Version <x.y.z>   # local pack only; CI computes the real version from the latest tag
+pwsh ./build.ps1 -Version <x.y.z>   # local pack only; CI computes the version (see "Releasing")
 #   or a single package: dotnet pack src/ANcpLua.NET.Sdk.csproj -c Release -o artifacts
 
 # Regenerate GENERATED files after changing their inputs (do not hand-edit the outputs):
@@ -187,7 +188,7 @@ and declare the `PackageReference` explicitly. Override the version with
 
 ## First-party library references
 
-The SDK does **not** pin or auto-inject `ANcpLua.Roslyn.Utilities`, `ANcpLua.Agents`, or
+The SDK does **not** pin or auto-inject `ANcpLua.Roslyn.Utilities` or
 `ANcpLua.Analyzers` as runtime deps for *consumers* — consumers reference them like any other
 NuGet package (use `…Roslyn.Utilities.Sources` for `netstandard2.0` generators,
 `…Roslyn.Utilities` for `net10.0+` runtime). Decoupled release cadence is intentional.
@@ -197,14 +198,15 @@ NuGet package (use `…Roslyn.Utilities.Sources` for `netstandard2.0` generators
 `src/Build/Common/Version.props` defines **all** package versions used across the SDK
 ecosystem and is shipped *inside* the NuGet packages, flowing into every consumer. Notes:
 
-- `ANcpSdkPackageVersion` is a `999.9.9` placeholder; `build.ps1` stamps the real,
-  CI-computed version at pack time (do not hard-code it).
+- `ANcpSdkPackageVersion` is a `999.9.9` placeholder; `build.ps1` stamps the version CI
+  computes at pack time (see "Releasing"), so a real version here would be overwritten.
 - Versions carry inline comments explaining floors/pins (e.g. `YamlDotNet` floored by a
   transitive `Meziantou.Framework.DependencyScanning` constraint) — read them before bumping.
 
 ### Cross-repo awareness — was passiert, wenn du Versionen anfasst
 
-Die vier Repos bilden eine Bootstrap-Kette: `Roslyn.Utilities → NET.Sdk → (Analyzers, Agents)`.
+Die drei Repos bilden eine Bootstrap-Kette: `Roslyn.Utilities → NET.Sdk → Analyzers`
+(ANcpLua.Agents ist seit 2026-12-10 archiviert).
 Truth-Source für Paket-Versionen ist **`src/Build/Common/Version.props`**, in die SDK-Packages
 gepackt und in jedes Consumer-Projekt geladen. Ein lokales `Version.props` (sofern vorhanden)
 wird *nach* der SDK-Datei importiert (last-wins) — um lokal AHEAD der publizierten SDK zu pinnen.
@@ -213,8 +215,9 @@ Bevor du eine Variable bumpst:
 
 - **Truth fließt durch GlobalPackageReference.** Zeigt Truth auf eine Version, die noch nicht
   auf nuget.org liegt, scheitert *jeder* Restore mit `NU1102` — auch die SDK-eigenen Tests
-  (sie packen ein Sample-Projekt und builden es). Reihenfolge: erst das ausgeschriebene Repo
-  taggen + auf NuGet bringen, dann Truth nachziehen.
+  (sie packen ein Sample-Projekt und builden es). Reihenfolge: erst das andere Repo auf `main`
+  pushen und warten, bis sein Run die Version veröffentlicht hat (eine Notice im Run nennt sie),
+  dann Truth nachziehen.
 - **Self-Reference zeigt auf last-PUBLISHED.** Eine Variable für das *eigene* Paket des Repos
   muss auf die zuletzt publizierte Version zeigen, nicht auf die hochkommende — beim Restore
   (vor Pack) existiert die neue Version noch nicht; CI stampt sie per `-p:Version=X.Y.Z`.
@@ -222,10 +225,9 @@ Bevor du eine Variable bumpst:
   ein Bump nicht greift, steht der Grund in der Restore-Fehlermeldung — lesen.
 - **Lokales Override gleich/unter Truth ist Müll** (Doppelpflege bzw. stille Regression) —
   prunen, sobald die SDK mit matching Werten publisht.
-- **Publish-Trigger ist repo-abhängig.** Roslyn.Utilities, NET.Sdk und Agents publishen auf
-  **Push nach `main`** (CI auto-bumpt den Patch vom letzten `v*`-Tag und legt den Tag danach an);
-  Analyzers publisht auf **`v*`-Tag-Push**. So oder so: ein build-broken Commit publisht nicht —
-  nächste Patch-Version nehmen statt einen Remote-Tag umzuhängen.
+- **Alle drei Repos veröffentlichen gleich** (seit 2026-12-10): ein Push auf `main`, der etwas
+  Ausgeliefertes ändert, wird veröffentlicht; `VERSION` hält MAJOR.MINOR, der Patch ist die Zahl
+  der Commits seit der letzten Änderung von `VERSION`. Details unter „Releasing“.
 - **Verifiziere Versionen vor dem Bump** via
   `https://api.nuget.org/v3-flatcontainer/<lowercased-id>/index.json`.
 
@@ -254,32 +256,30 @@ once per run; `SdkProjectBuilder.Create(fixture)` spins up an isolated project y
 fluently and `BuildAsync()`. Tests parametrize over three import styles — `<Project Sdk="…">`,
 `<Sdk Name="…"/>`, and SDK-in-`Directory.Build.props` — to prove all wiring paths work.
 
-## Packing & release discipline
+## Releasing
 
-- **nuspec `<file>` entries must be enumerated, not globbed.** `<file src="Config/*"/>`
-  expanded to zero matches on Windows pack agents (v3.3.0 regression); see `src/*.nuspec`.
-- Git tags use a `v` prefix (`v3.4.x`); CI's `gh release create` makes the tag so it matches
-  the CLI push convention. Don't re-assign an existing remote tag — use the next patch version.
-- Two pushes in a row lost a release on 2026-12-10. `gh release create` then ran without `--target`
-  and tagged the head of `main` at release time. The run for `c1e83e8` published 4.1.1 while
-  `acc1041` was already on `main` and put the tag `v4.1.1` on `acc1041`, where it does not belong;
-  that commit's own run then read "HEAD is tagged v4.1.1", packed 4.1.1 again and pushed nothing
-  (`--skip-duplicate`). So the 4.1.1 package is `c1e83e8`, `v4.2.0` has no package, and the commit
-  after `acc1041` was tagged `v4.2.1` by hand so that its run published 4.2.1.
-- Since 2026-12-10 a publish run works on one commit. `lint_config` checks out the commit the run
-  was started for and hands on the commit it ends on (`build_sha`: that commit, or the self-heal
-  commit pushed on top of it). `create_nuget`, `test` and `deploy` check out `build_sha`, the
-  release tag targets it, and `deploy` stops when its checkout is another commit. A push that
-  arrives while a run waits or runs stays out of that run's package, so a push does not have to
-  wait for a running publish. Before that, pack and deploy took the tip of `main`. Runs on `main`
-  go one at a time (the workflow's `concurrency` group); a commit whose run GitHub cancels in the
-  queue ships with the next run. One case mixes commits: when `main` has moved and `lint_config`
-  rebases its self-heal commit onto it, `build_sha` holds the newer commits too, and their own run
-  then finds its version published.
-- A push to `main` ships the next patch. A minor or major version is a tag `vX.Y.Z` on the commit,
-  pushed in the same `git push` (v4.1.0 on 2026-12-08, v5.0.0 on 2026-12-10). A change that takes
-  something away from consumers gets a major version and a "Moving to N.0" section in `README.md`
-  that says what went, why and what to do instead; the repository keeps no CHANGELOG file.
-- The publish gate watches `'*.nuspec' 'src/**/*' 'tests/**/*'`. Editing **only** a workflow or
-  docs leaves `has_changes` false by design (the deploy job reports success with zero steps) —
-  touch a watched path to force a publish.
+`.github/workflows/nuget-publish.yml` packs every push and pull request, tests the packages on
+Linux, Windows and macOS, and publishes from `main`. It was rewritten on 2026-12-10; its file name
+stays because nuget.org's trusted publishing policy names it.
+
+- A push to `main` publishes when the diff since the last release touches anything outside `docs/`,
+  `tests/`, `tools/`, `.github/`, `renovate.json` and the agent instruction files. `README.md` ships
+  as the packages' readme, so a README change publishes too. A push that changes nothing shipped
+  ends green with the notice "Nothing to publish".
+- The version is `VERSION` (MAJOR.MINOR) plus the number of commits since `VERSION` last changed:
+  `echo "$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")"`.
+  Each commit has one version, so a re-run publishes the same version and nuget.org keeps what it
+  already has. Raising `VERSION` ships the new minor or major with the same push.
+- The run tags the commit it built as `vX.Y.Z` and creates a GitHub release whose notes come from
+  the commits. Nothing reads a version from a tag, so a push needs no tag and no wait for a running
+  publish: runs on `main` go one at a time, and a queued run that a newer push replaces ships with
+  that newer run.
+- The run fails with the fix in its message when generated files differ from their generators, when
+  `VERSION` is below the highest release, or when the version's tag belongs to another commit.
+- The consumers are the ANcpLua repositories, so the SDK keeps no shims or backports for anyone
+  else (2026-12-10). A change that takes something away raises the major in `VERSION` and gets a
+  "Moving to N.0" section in `README.md`: what went, why and what to do instead, for the agent that
+  updates a consumer later. The repository keeps no CHANGELOG file; the GitHub releases list the
+  commits of each version.
+- nuspec `<file>` entries are enumerated, not globbed: `<file src="Config/*"/>` expanded to zero
+  matches on Windows pack agents (v3.3.0 regression); see `src/*.nuspec`.
