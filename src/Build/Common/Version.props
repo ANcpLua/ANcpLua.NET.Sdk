@@ -91,7 +91,7 @@
 
   <PropertyGroup Label="Build Tools">
     <!-- renovate: datasource=nuget depName=NuGet.Packaging -->
-    <NuGetVersion>7.9.0</NuGetVersion>
+    <NuGetVersion>8.0.1</NuGetVersion>
     <!-- renovate: datasource=nuget depName=MSBuild.StructuredLogger -->
     <MSBuildStructuredLoggerVersion>2.3.246</MSBuildStructuredLoggerVersion>
   </PropertyGroup>
