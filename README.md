@@ -157,7 +157,7 @@ together. Finish that PR on its branch:
 
 ## Documentation
 
-- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — this SDK release (4.0.2) injects ANcpLua.Analyzers 3.0.1, which has 85 diagnostics, `AL1000` to `AL1799`. 3.0.1 removed five rules that 3.0.0 had (AL1504, AL1505, AL1800–AL1802).
+- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — the SDK injects the ANcpLua.Analyzers version that `ANcpLuaAnalyzersVersion` in `src/Build/Common/Version.props` names; Renovate raises it when a new version is on nuget.org. Its README lists the rules of each release.
 - **[Per-rule editorconfig profile](src/Config/Analyzer.ANcpLua.Analyzers.editorconfig)** — the severity table shipped alongside the SDK; consumers override individual rules via the standard `dotnet_diagnostic.{ID}.severity = …` form.
 
 ## Related
