@@ -217,12 +217,12 @@ now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
 | Depends on intent | CA1308, CA1812, CA1849, CA2007 | the right fix depends on what the code is for |
 | Wrong on nami | CA1508, CA2025, CA2213 | 8 of their 9 findings on nami had no right fix (A8 has the cases) |
 
-**Rider, 103 on, 238 off** (of the 341 C# inspections that jb 2026.3.1 reports as a warning or an
+**Rider, 102 on, 239 off** (of the 341 C# inspections that jb 2026.3.1 reports as a warning or an
 error by default, not counting its copies of compiler warnings).
 
 | Family | Count | State | Reason |
 | --- | --- | --- | --- |
-| Defects only Rider finds: data-flow results (a condition that is always true, a pattern that never matches, unreachable code, integer ranges), lock order and double-checked locking, `using` misuse, wrong equality in records, iterator and async-iterator results that nobody reads, collections that are only written or only read, suspicious casts, string sorting by the machine's culture | 103 | on | each has a fix line in `Rider.editorconfig` |
+| Defects only Rider finds: data-flow results (a condition that is always true, a pattern that never matches, unreachable code, integer ranges), lock order and double-checked locking, `using` misuse, wrong equality in records, iterator and async-iterator results that nobody reads, collections that are only written or only read, suspicious casts, string sorting by the machine's culture | 102 | on | each has a fix line in `Rider.editorconfig` |
 | Equivalent rewrites: `Redundant*`, empty declarations, `partial` with one part | 82 | off | cosmetic; cleanup applies them |
 | Owned by the build | 52 | off | each names the compiler or analyzer rule that owns it |
 | JetBrains.Annotations checks | 29 | off | they need attributes the set does not use; nullable reference types own nullness |
@@ -232,6 +232,7 @@ error by default, not counting its copies of compiler warnings).
 | Conventions | 10 | off | for example `CheckNamespace` |
 | Naming and shadowing | 9 | off | the fix is a rename |
 | Closures | 2 | off | `AccessToDisposedClosure` and `AccessToModifiedClosure` have no text fix where the capture is meant: on nami 12 of 12 and 3 of 3 findings were lambdas a test runs at once or flags it sets on purpose |
+| Positional properties of records | 1 | off | `NotAccessedPositionalProperty.Local` (on until 2026-12-11) counts no read by record equality or by comparison through reflection. In ErrorOrX's tests 7 of 7 findings had no right fix: `Person.Name` in five test classes and `TestPerson.Name` and `TestPerson.Age`, which the tests compare through record equality and `BeEquivalentTo`, and in `ErrorOr.EqualityTests` the names tell two values apart (ErrorOrX `b8d4d3a`, 2026-12-10). In ANcpLua.Roslyn.Utilities 2 of 2 had one: an assertion that reads the names instead of comparing with new records, and a parameter that nothing passed or read (its `e33b5d8`). 7 of 9 fail criterion 3; `.Global` was off already |
 | The rest | 16 | off | signature changes, nullable annotations trusted at a boundary, performance preferences, XML documentation, and single cases named in the file |
 
 ### How a repository includes the set
