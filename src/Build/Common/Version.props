@@ -33,13 +33,13 @@
 
   <PropertyGroup Label="Meziantou">
     <!-- renovate: datasource=nuget depName=Meziantou.Framework -->
-    <MeziantouFrameworkVersion>6.0.4</MeziantouFrameworkVersion>
+    <MeziantouFrameworkVersion>6.0.22</MeziantouFrameworkVersion>
     <!-- renovate: datasource=nuget depName=Meziantou.Framework.FullPath -->
-    <MeziantouFullPathVersion>3.0.4</MeziantouFullPathVersion>
+    <MeziantouFullPathVersion>3.0.20</MeziantouFullPathVersion>
     <!-- renovate: datasource=nuget depName=Meziantou.Framework.ProcessWrapper -->
-    <MeziantouProcessWrapperVersion>2.0.4</MeziantouProcessWrapperVersion>
+    <MeziantouProcessWrapperVersion>2.0.17</MeziantouProcessWrapperVersion>
     <!-- renovate: datasource=nuget depName=Meziantou.Framework.TemporaryDirectory -->
-    <MeziantouTemporaryDirectoryVersion>3.0.4</MeziantouTemporaryDirectoryVersion>
+    <MeziantouTemporaryDirectoryVersion>3.0.20</MeziantouTemporaryDirectoryVersion>
   </PropertyGroup>
 
   <PropertyGroup Label="Testing">
