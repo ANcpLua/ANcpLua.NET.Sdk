@@ -44,7 +44,7 @@
 
   <PropertyGroup Label="Testing">
     <!-- renovate: datasource=nuget depName=xunit.v3.mtp-v2 -->
-    <XunitV3Version>4.0.0</XunitV3Version>
+    <XunitV3Version>4.0.4</XunitV3Version>
     <!-- renovate: datasource=nuget depName=AwesomeAssertions -->
     <AwesomeAssertionsVersion>9.6.0</AwesomeAssertionsVersion>
     <!-- renovate: datasource=nuget depName=AwesomeAssertions.Analyzers -->
@@ -53,11 +53,11 @@
 
   <PropertyGroup Label="MTP Extensions">
     <!-- renovate: datasource=nuget depName=Microsoft.Testing.Platform -->
-    <MTPExtensionsVersion>2.4.0</MTPExtensionsVersion>
+    <MTPExtensionsVersion>2.5.3</MTPExtensionsVersion>
     <!-- renovate: datasource=nuget depName=Microsoft.Testing.Extensions.CodeCoverage -->
-    <CodeCoverageVersion>18.11.0</CodeCoverageVersion>
+    <CodeCoverageVersion>18.12.0</CodeCoverageVersion>
     <!-- renovate: datasource=nuget depName=GitHubActionsTestLogger -->
-    <GitHubActionsLoggerMTPVersion>3.0.5</GitHubActionsLoggerMTPVersion>
+    <GitHubActionsLoggerMTPVersion>3.0.6</GitHubActionsLoggerMTPVersion>
   </PropertyGroup>
 
   <PropertyGroup Label="Analyzers">
