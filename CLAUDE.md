@@ -61,6 +61,23 @@ dotnet run --project tools/ConfigFilesGenerator  # -> src/Config/Analyzer.*.edit
 `global.json` pins .NET SDK `11.0.101` (rollForward `latestFeature`, prerelease allowed) and
 sets the test runner to `Microsoft.Testing.Platform`.
 
+## Gate
+
+Run before a push; CI runs the same checks in `nuget-publish.yml`, and `publish` needs both jobs:
+
+```bash
+dotnet tool restore
+dotnet tool run ref -- warnings ANcpLua.NET.Sdk.slnx --gate -c Release   # CI: job `warnings`
+dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj    # CI: job `test`
+```
+
+`ref warnings --gate` (RefTrace, pinned with jb in `.config/dotnet-tools.json`) builds the solution
+and runs Rider's inspections on it, both under the shared rule set the repository dogfoods, and fails
+on any warning or error of either engine. Fix each finding as a text edit; the spec says which rules
+are on and why. No project file of this repository has a `NoWarn`, so `ref warnings` hides nothing.
+On this Mac (2026-12-11) the `ref warnings` step took 22 to 42 s in three runs, one of them with an
+empty jb cache, and the tests 2 min 13 s for 229 tests.
+
 ## SDK import chain
 
 Per-variant entry points live in `src/Sdk/<variant>/{Sdk.props,Sdk.targets}` and are
@@ -272,9 +289,9 @@ Linux, Windows and macOS, and publishes from `main`. It was rewritten on 2026-12
 stays because nuget.org's trusted publishing policy names it.
 
 - A push to `main` publishes when the diff since the last release touches anything outside `docs/`,
-  `tests/`, `tools/`, `.github/`, `renovate.json` and the agent instruction files. `README.md` ships
-  as the packages' readme, so a README change publishes too. A push that changes nothing shipped
-  ends green with the notice "Nothing to publish".
+  `tests/`, `tools/`, `.github/`, `.config/` (the tool manifest), `renovate.json` and the agent
+  instruction files. `README.md` ships as the packages' readme, so a README change publishes too. A
+  push that changes nothing shipped ends green with the notice "Nothing to publish".
 - The version is `VERSION` (MAJOR.MINOR) plus the number of commits since `VERSION` last changed:
   `echo "$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")"`.
   Each commit has one version, so a re-run publishes the same version and nuget.org keeps what it

@@ -1,8 +1,9 @@
 name: publish
 
-# A push to main is packed, tested on Linux, Windows and macOS, and published when the diff since the
-# last release reaches a package. VERSION holds MAJOR.MINOR; the patch is the number of commits since
-# VERSION last changed, so each commit has one version and a re-run publishes that same version.
+# A push to main is packed, tested on Linux, Windows and macOS, checked by the warnings gate, and
+# published when the diff since the last release reaches a package. VERSION holds MAJOR.MINOR; the
+# patch is the number of commits since VERSION last changed, so each commit has one version and a
+# re-run publishes that same version.
 # A pull request runs everything except publish. Generated files that lag their inputs (a version bump
 # in Version.props changes them) are regenerated before packing, and on main the publish job commits
 # them, so a Renovate bump needs no agent. The file keeps its name: nuget.org's trusted publishing
@@ -109,8 +110,31 @@ jobs:
           path: test_results
           retention-days: 7
 
+  # The warnings gate: `ref warnings --gate` builds the solution in Release and runs Rider's inspections
+  # on it, both under the shared rule set that Directory.Build.props imports from src/Config, and fails
+  # on any warning or error of either engine. RefTrace and jb are pinned in .config/dotnet-tools.json.
+  # Like the tests, it reads the regenerated files when the committed ones lag.
+  warnings:
+    needs: pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - if: needs.pack.outputs.generated == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: generated
+      - if: needs.pack.outputs.generated == 'true'
+        run: git apply generated.patch
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/Directory.Packages.props'
+      - run: dotnet tool restore
+      - run: dotnet tool run ref -- warnings ANcpLua.NET.Sdk.slnx --gate -c Release
+
   publish:
-    needs: [pack, test]
+    needs: [pack, test, warnings]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -158,7 +182,7 @@ jobs:
           last=$(stable --merged HEAD)
           # Everything reaches a package except these paths.
           changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
-            ':!docs' ':!tests' ':!tools' ':!.github' ':!renovate.json' \
+            ':!docs' ':!tests' ':!tools' ':!.github' ':!.config' ':!renovate.json' \
             ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
           if [ -z "$changed" ] && [ "$GENERATED" != true ]; then
             echo "::notice::Nothing to publish: no change since $last reaches a package."
