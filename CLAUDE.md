@@ -9,7 +9,7 @@ This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11
 `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web` in every project and names this SDK once, with
 `<Sdk Name="ANcpLua.NET.Sdk" />` in its root `Directory.Build.props`, the version pinned under
 `msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults and the
-language conventions every ANcpLua repository shares, imports the shared rule set and runs two build
+language conventions 6.0 introduces for every consumer, imports the shared rule set and runs its build
 checks. It adds no package and defines no version variables. The
 "code" is mostly `.props`/`.editorconfig`.
 
@@ -29,7 +29,10 @@ This file documents conventions specific to *this* repo only.
 | `ANcpLua.NET.Sdk.Templates` | `dotnet new` templates in the 6.0 shape (not an MSBuild SDK) |
 
 `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test` ended with 5.1; nothing packs them since 6.0. The
-package mode (`build/ANcpLua.NET.Sdk.props`) ended too, so a `PackageReference` to the SDK adds nothing.
+package mode ended too: `build/` and `buildTransitive/ANcpLua.NET.Sdk.props`
+(`src/Build/Package/ANcpLua.NET.Sdk.props`) now fail the build with ANCPSDK004, because a reference
+would otherwise build without the rule set and without a word, and Renovate merges ANcpLua.* majors on
+green CI (ANcpLua.Roslyn.Utilities pins the SDK under a Renovate comment).
 `README.md` ("Moving to 6.0") lists what a consumer changes.
 
 ## How this repo builds itself (important)
@@ -89,7 +92,7 @@ Directory.Build.props  <Sdk Name="ANcpLua.NET.Sdk" />
              ├─ Build/Common/Common.props        # build and restore defaults, language conventions, CI detection
              └─ Config/Rules.props               # the shared rule set
   bottom → src/Sdk/Sdk.targets
-             └─ Build/Enforcement/Enforcement.props   # the two build checks (targets)
+             └─ Build/Enforcement/Enforcement.props   # the build checks (targets)
 ```
 
 MSBuild imports an `Sdk` element's `Sdk.props` at the top and its `Sdk.targets` at the bottom of the
@@ -103,8 +106,11 @@ reaches every project under that `Directory.Build.props`, also one that is not C
 
 Set in `src/Build/Common/Common.props`, each with `Condition="'$(X)' == ''"`, so a project that sets the
 property keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`). The first
-seven are build and restore defaults; the rest are the language conventions all nine consumer
-repositories share, kept here on the coordinator's call of 2026-12-11 so no repository restates them.
+seven are build and restore defaults; the rest are language conventions that 6.0 introduces as one
+default for every consumer, on the coordinator's call of 2026-12-11, so no repository restates them.
+They were not uniform before: the project-SDK consumers had them from 5.x, while none of nami, dotcov,
+ancplua-fprog, ancplua-task-engine and csharp15 set `GenerateDocumentationFile`, and csharp15 and
+ancplua-fprog's root set no `TreatWarningsAsErrors`; for those the conventions are new.
 
 | Property | Value | Notes |
 |----------|-------|-------|
@@ -117,17 +123,19 @@ repositories share, kept here on the coordinator's call of 2026-12-11 so no repo
 | `ReportAnalyzer` | `true` | |
 | `LangVersion` | `latest` | also for `netstandard2.0` analyzers and generators, which would get C# 7.3 |
 | `Nullable`, `ImplicitUsings` | `enable` | |
-| `GenerateDocumentationFile` | `true` | the rule set turns CS1591, CS1573 and CA1014 off with keys, not a `NoWarn` |
+| `GenerateDocumentationFile` | `true` | the rule set turns CS1591, CS1573 and CS1712 off with keys, not a `NoWarn`; CS1570, CS1572 and the other XML-comment checks stay warnings |
 | `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` | when `ContinuousIntegrationBuild` is `true` or `-c Release` is passed |
 
 `src/Config/Rules.props` sets `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` (both `true`),
 `AnalysisLevel` `latest` and `AnalysisMode` `None`. What differs between repositories stays in them:
 `TargetFramework`, packages, global usings, `AllowUnsafeBlocks`, `RollForward`, `PackAsTool`, package
-metadata, container settings. A setting that holds for every C# project of every ANcpLua repository
-can come here.
+metadata, container settings.
 
-`src/Build/Enforcement/Enforcement.props` fails the build on a .NET SDK older than 11.0.100 and on a
-`Microsoft.NET.Test.Sdk` reference in a project with `UseMicrosoftTestingPlatform=true`.
+`src/Build/Enforcement/Enforcement.props` fails the build of a `.csproj` that names the SDK as its
+project SDK (ANCPSDK003, an initial target, so it comes before MSBuild reports the missing
+Restore/Build/Pack target), on a .NET SDK older than 11.0.100, and on a `Microsoft.NET.Test.Sdk`
+reference in a project with `UseMicrosoftTestingPlatform=true`. Both migration errors name README's
+"Moving to 6.0".
 
 ## Shared rule set
 
@@ -173,7 +181,8 @@ src/
   Sdk/             # Sdk.props, Sdk.targets: the entry points (hand-written)
   Build/
     Common/        # Common.props: build and restore defaults, language conventions
-    Enforcement/   # Enforcement.props: the two build checks
+    Enforcement/   # Enforcement.props: the build checks
+    Package/       # ANcpLua.NET.Sdk.props: packed as build/ and buildTransitive/, fails a package reference
   Config/          # Rules.props (the shared rule set's entry), Rider.editorconfig, Global.editorconfig,
                    #   Compiler.editorconfig and Analyzer.*.editorconfig (GENERATED — see tools/),
                    #   CodingStyle / NamingConvention

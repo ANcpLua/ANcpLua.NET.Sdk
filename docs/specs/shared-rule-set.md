@@ -266,7 +266,10 @@ an `.esproj` restores and evaluates as it does without the SDK.
 Until 5.1 the set reached a repository two ways: as part of the SDK for projects on
 `Sdk="ANcpLua.NET.Sdk"`, and alone through a package reference, whose `build/ANcpLua.NET.Sdk.props`
 imported `Rules.props`. The second way gave a repository the set without the SDK's defaults and
-injected packages; 6.0 keeps the first way and drops what made the second necessary.
+injected packages; 6.0 keeps the first way and drops what made the second necessary. A package
+reference to 6.0 would build without the set and without a word, so the package's
+`build/ANcpLua.NET.Sdk.props` now fails the build with ANCPSDK004 and names the move
+(`SdkTests.Build_WhenAProjectReferencesTheSdkAsAPackage_FailsAndNamesTheMove`).
 
 What the repository then removes: keys in its own `.editorconfig` and `.globalconfig` that the set
 decides the same way. What it keeps: its deviations.

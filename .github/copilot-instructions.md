@@ -16,8 +16,10 @@ its root `Directory.Build.props`. This file scopes to PR review only.
   `Directory.Packages.props`.
 - A setting that holds for one project type or one repository (`TargetFramework`, global usings,
   `AllowUnsafeBlocks`, `RollForward`, test frameworks, packaging metadata, containers) added to the SDK.
-  The language conventions every repository shares (`LangVersion`, `Nullable`, `ImplicitUsings`,
+  The language conventions 6.0 sets for every consumer (`LangVersion`, `Nullable`, `ImplicitUsings`,
   `GenerateDocumentationFile`, warnings as errors in CI and Release) belong in `Common.props`.
+- A change that lets a `PackageReference` to the SDK, or `Sdk="ANcpLua.NET.Sdk"` in a project file, build
+  without an error: both left the rule set out silently once (ANCPSDK004, ANCPSDK003).
 - A file added to `src/Config` or `src/Build` without its `<file>` line in `src/ANcpLua.NET.Sdk.nuspec`
   (entries are enumerated, not globbed).
 - A rule in a curated rule-set file without its `# Fix:` or `# Off:` line, or a key set in two files.

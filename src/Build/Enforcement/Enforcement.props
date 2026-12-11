@@ -1,15 +1,26 @@
-<Project>
+<Project InitialTargets="_ANcpLuaRequireMicrosoftNetSdk">
   <!--
-    The two invariants the SDK checks in a C# project's build. Targets read the final property values, so
-    a project file can still set UseMicrosoftTestingPlatform after this file.
+    The build checks of a C# project. Targets read the final property values, so a project file can still
+    set UseMicrosoftTestingPlatform after this file.
   -->
+
+  <!-- ANcpLua.NET.Sdk 6 is an additional SDK, not a project SDK. A project that still names it in
+       Sdk="ANcpLua.NET.Sdk", as every 5.x consumer did, imports no Microsoft.NET.Sdk and so has no Restore,
+       Build or Pack target. An initial target runs before any requested one, so this message comes before
+       MSBuild reports a missing target; without it the first error was MSB4184 from the SDK-version check
+       below (2026-12-11). -->
+  <Target Name="_ANcpLuaRequireMicrosoftNetSdk"
+          Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(UsingMicrosoftNETSdk)' != 'true'">
+    <Error Code="ANCPSDK003"
+           Text="ANcpLua.NET.Sdk 6 is no project SDK: use Sdk='Microsoft.NET.Sdk' (or Microsoft.NET.Sdk.Web) in this project and put &lt;Sdk Name='ANcpLua.NET.Sdk' /&gt; in the root Directory.Build.props (README of ANcpLua.NET.Sdk, 'Moving to 6.0')." />
+  </Target>
 
   <!-- The rule set is curated against the compiler and analyzers of SDK 11 (docs/specs/shared-rule-set.md):
        an older SDK lacks rules the set decides, and analyzers compiled against Roslyn 5.12, such as
        ANcpLua.Analyzers 3, report CS9057 there and run none of their rules. -->
   <Target Name="_EnforceNet11Sdk" BeforeTargets="BeforeBuild"
-          Condition="'$(MSBuildProjectExtension)' == '.csproj'">
-    <Error Condition="$([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '11.0.100'))"
+          Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(UsingMicrosoftNETSdk)' == 'true'">
+    <Error Condition="'$(NETCoreSdkVersion)' != '' AND $([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '11.0.100'))"
            Text="POLICY: .NET SDK 11.0.100+ required (the rule set is curated for the SDK 11 analyzers). Current: $(NETCoreSdkVersion)" />
   </Target>
 

@@ -46,7 +46,9 @@ The projects stay on Microsoft's SDKs:
 
 MSBuild imports the SDK's `Sdk.props` at the top of `Directory.Build.props` and its `Sdk.targets` at
 the bottom, so a project file and the rest of `Directory.Build.props` come after it and can change
-what it sets. An `Sdk` element takes no condition, so it also reaches projects that are not C#, such as
+what it sets. The element belongs in `Directory.Build.props`, not in a project file: there
+Microsoft.NET.Sdk's props come first and have already set `TreatWarningsAsErrors` to `false`, so the
+SDK's CI and Release value never applies, and an element in both places gives MSB4011 (imported twice). An `Sdk` element takes no condition, so it also reaches projects that are not C#, such as
 a JavaScript `.esproj`; everything below applies to `.csproj` projects only, and an `.esproj` evaluates
 as it would without the SDK.
 
@@ -100,8 +102,9 @@ a repository's own files, so `ref outdated` and the update bots did not see them
 the one in "Quick start", and moves everything that is not a project-neutral default into the
 repository that relies on it.
 
-Gone in 6.0: the packages `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test`; the package mode
-(`build/ANcpLua.NET.Sdk.props`, so a `PackageReference` to the SDK now adds nothing);
+Gone in 6.0: the packages `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test`; the package mode (a
+`PackageReference` or `GlobalPackageReference` to the SDK now fails the build with ANCPSDK004 instead
+of bringing the rule set);
 `Build/Common/Version.props` and its variables; every injected package (ANcpLua.Analyzers,
 Microsoft.CodeAnalysis.BannedApiAnalyzers with `BannedSymbols.txt`, Microsoft.Sbom.Targets,
 AwesomeAssertions and its analyzers, xunit.v3.mtp-v2, the Microsoft.Testing.Extensions packages,
@@ -114,11 +117,17 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    adds the entry. Anything that reads those entries (a script, a `Version.props` regex) follows.
 2. **Directory.Build.props.** Put `<Sdk Name="ANcpLua.NET.Sdk" />` first in the root file, and create
    the file if there is none. Remove a `PackageReference` or `GlobalPackageReference` to
-   `ANcpLua.NET.Sdk` and the `.esproj` condition it carried. A nested `Directory.Build.props` that
+   `ANcpLua.NET.Sdk` and the `.esproj` condition it carried: on 6.0 the reference fails the build with
+   ANCPSDK004, because it would otherwise build without the rule set and without a word (a
+   `Version.props` pin under a Renovate comment moves to 6.0 on its own). A nested `Directory.Build.props` that
    does not import the root one does not get the SDK; import the parent or repeat the element there.
 3. **Project files.** `Sdk="ANcpLua.NET.Sdk"` becomes `Sdk="Microsoft.NET.Sdk"`, `ANcpLua.NET.Sdk.Web`
    becomes `Microsoft.NET.Sdk.Web`, and `ANcpLua.NET.Sdk.Test` becomes `Microsoft.NET.Sdk` with
-   `<OutputType>Exe</OutputType>`, `<IsTestProject>true</IsTestProject>` and `<IsPackable>false</IsPackable>`.
+   `<OutputType>Exe</OutputType>`, `<IsTestProject>true</IsTestProject>`, `<IsPackable>false</IsPackable>`
+   and `<UseMicrosoftTestingPlatform>true</UseMicrosoftTestingPlatform>`. 5.x's test targets set the last
+   one, and nothing else does; the SDK's check against `Microsoft.NET.Test.Sdk` applies only where it is
+   `true`. A project that still names `ANcpLua.NET.Sdk` as its SDK
+   fails with ANCPSDK003, which names this section.
 4. **Settings 5.x made that 6.0 leaves to the repository.** The SDK still sets `LangVersion`,
    `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile` and warnings as errors in CI and Release.
    Add to the root `Directory.Build.props`, after the `Sdk` element, only what the repository relied on
@@ -183,6 +192,14 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    itself: `Nullable` can report nullable warnings, `ImplicitUsings` can make a type name ambiguous,
    `Features` `strict` can report compiler warnings that were silent before (such as CS7023), and
    warnings fail CI and Release builds.
+
+   `GenerateDocumentationFile` needs a decision in such a repository; none of nami, dotcov,
+   ancplua-fprog, ancplua-task-engine and csharp15 sets it (2026-12-11). With documentation files on,
+   the compiler checks every XML comment and reports a malformed one as CS1570 or a `param` tag without
+   its parameter as CS1572 (one bad comment gave four CS1570 and two CS1572 in the review of
+   2026-12-11; 5.1.25 reported none). Those stay warnings in the rule set, so they fail CI and Release
+   builds. Either fix the comments, or set `<GenerateDocumentationFile>false</GenerateDocumentationFile>`
+   in `Directory.Build.props` after the `Sdk` element.
 
 ## Related
 

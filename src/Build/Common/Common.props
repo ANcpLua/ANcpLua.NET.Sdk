@@ -1,8 +1,10 @@
 <Project>
   <!--
-    Build and restore defaults and the language conventions that hold for every C# project of every
-    ANcpLua repository. Global usings, AllowUnsafeBlocks, RollForward, packaging and container settings
-    differ between repositories and stay in them. The Sdk element reaches every project under
+    Build and restore defaults, and the language conventions 6.0 introduces as one default for every
+    consumer (the coordinator's call of 2026-12-11), so that no repository restates them. Until 5.1 the
+    project-SDK consumers had them from the SDK; the package-mode consumers set some of them themselves,
+    not all. Global usings, AllowUnsafeBlocks, RollForward, packaging and container settings differ
+    between repositories and stay in them. The Sdk element reaches every project under
     Directory.Build.props, also one that is not C#: nami's JavaScript project nami.mcp.esproj failed its
     restore with NU1012 when a C# setting reached it (2026-12-10). So each group is for .csproj only.
     A project keeps a value it sets itself: its file comes after Directory.Build.props, and each default
@@ -21,15 +23,15 @@
     <ReportAnalyzer Condition="'$(ReportAnalyzer)' == ''">true</ReportAnalyzer>
   </PropertyGroup>
 
-  <!-- The language conventions every ANcpLua repository uses, so that no repository restates them.
-       LangVersion latest also reaches netstandard2.0 projects (analyzers, generators), which would
-       otherwise compile as C# 7.3. -->
+  <!-- The language conventions. LangVersion latest also reaches netstandard2.0 projects (analyzers,
+       generators), which would otherwise compile as C# 7.3. -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
     <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
     <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
-    <!-- The rule set turns the documentation warnings (CS1591, CS1573, CA1014) off with keys a
-         repository's .editorconfig can override; a NoWarn here would win over that key. -->
+    <!-- The rule set turns the documentation warnings CS1591, CS1573 and CS1712 off with keys a
+         repository's .editorconfig can override; a NoWarn here would win over that key. The compiler's
+         other XML-comment checks (CS1570, CS1572, CS1574, CS1587 and the like) stay warnings. -->
     <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == ''">true</GenerateDocumentationFile>
   </PropertyGroup>
 

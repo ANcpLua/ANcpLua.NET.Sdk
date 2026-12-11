@@ -162,13 +162,17 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     {
         await using var project = CreateProject();
 
+        // MSBuildTreatWarningsAsErrors alone also fails the build, so it is off here: the compiler's error
+        // comes from TreatWarningsAsErrors, which the SDK sets in Release.
         var result = await project
             .WithOutputType(Val.Library)
+            .WithProperty("MSBuildTreatWarningsAsErrors", "false")
             .AddSource("Sample.cs", UnusedPrivateMember)
             .BuildAsync(["--configuration", "Release"]);
 
         Assert.True(result.HasError("IDE0051"), result.Output);
         Assert.NotEqual(0, result.ExitCode);
+        Assert.Equal("true", await EvaluateAsync(project, "TreatWarningsAsErrors", "-p:Configuration=Release"));
     }
 
     [Fact]
@@ -176,14 +180,64 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     {
         await using var project = CreateProject();
 
+        // TreatWarningsAsErrors is off here, so the error comes from MSBuildTreatWarningsAsErrors.
         var result = await project
             .WithOutputType(Val.Library)
+            .WithProperty("TreatWarningsAsErrors", "false")
             .WithAdditionalProjectElement(CustomWarningTarget())
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(["--configuration", "Release"]);
 
         Assert.True(result.OutputContains("error : CustomWarning"), result.Output);
         Assert.NotEqual(0, result.ExitCode);
+        Assert.Equal("true", await EvaluateAsync(project, "MSBuildTreatWarningsAsErrors", "-p:Configuration=Release"));
+    }
+
+    /// <summary>
+    ///     A PackageReference to the SDK brought the rule set until 5.1. Since 6.0 it would build without it and
+    ///     without a word, and Renovate merges an ANcpLua.* major on green CI, so the build fails and names the move.
+    /// </summary>
+    [Fact]
+    public async Task Build_WhenAProjectReferencesTheSdkAsAPackage_FailsAndNamesTheMove()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithoutSdkElement()
+            .WithOutputType(Val.Library)
+            .WithPackage(PackageFixture.SdkName, Fixture.Version)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
+            .BuildAsync(["--configuration", "Release"]);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("ANCPSDK004", result.Output, StringComparison.Ordinal);
+        Assert.Contains("Moving to 6.0", result.Output, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     A 5.x project names the SDK as its project SDK. After a global.json bump to 6.0 it has no Microsoft.NET.Sdk,
+    ///     and the first error was MSB4184 from the SDK-version check; now it is one that names the move, also before a
+    ///     target the project lacks.
+    /// </summary>
+    [Theory]
+    [InlineData("build")]
+    [InlineData("pack")]
+    public async Task Command_WhenAProjectNamesTheSdkAsItsProjectSdk_FailsAndNamesTheMove(string command)
+    {
+        await using var project = CreateProject();
+
+        project
+            .WithoutSdkElement()
+            .WithProjectSdk(PackageFixture.SdkName)
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }");
+
+        var (exitCode, output) = await project.RunDotnetAsync(command, project.ProjectFilename);
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("ANCPSDK003", output, StringComparison.Ordinal);
+        Assert.Contains("Moving to 6.0", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("MSB4184", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -466,6 +520,15 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     private static XElement CustomWarningTarget() =>
         new("Target", new XAttribute("Name", "Custom"), new XAttribute("BeforeTargets", "Build"),
             new XElement("Warning", new XAttribute("Text", "CustomWarning")));
+
+    // A property's value as MSBuild evaluates the project with the given arguments.
+    private static async Task<string> EvaluateAsync(SdkProjectBuilder project, string property, params string[] arguments)
+    {
+        var (exitCode, output) = await project.RunDotnetAsync(
+            ["msbuild", project.ProjectFilename, "-getProperty:" + property, .. arguments]);
+        Assert.True(exitCode is 0, output);
+        return output.Trim();
+    }
 
     private static async Task<JsonDocument> ReadAssetsAsync(SdkProjectBuilder project)
     {
