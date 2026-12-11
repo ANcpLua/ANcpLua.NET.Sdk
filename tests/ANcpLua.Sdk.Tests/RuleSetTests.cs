@@ -185,6 +185,57 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
         result.ShouldSucceed().ShouldNotHaveWarning("IDE0051");
     }
 
+    // CS1591 for the undocumented type, CS1573 for the parameter without a param tag; any assembly
+    // without CLSCompliant is CA1014. Each is reported only where a documentation file is written.
+    private const string UndocumentedCode = """
+        namespace Consumer;
+
+        public sealed class Sample
+        {
+            /// <summary>Adds.</summary>
+            /// <param name="a">The first.</param>
+            public static int Add(int a, int b) => a + b;
+        }
+        """;
+
+    /// <summary>A10: the set's keys turn the documentation warnings off in a project on the SDK.</summary>
+    [Fact]
+    public async Task Sdk_TurnsTheDocumentationWarningsOffThroughTheSet()
+    {
+        await using var project = SdkProjectBuilder.Create(Fixture);
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .RecordProperties("GenerateDocumentationFile")
+            .AddSource("Sample.cs", UndocumentedCode)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldNotHaveWarning("CS1591").ShouldNotHaveWarning("CS1573").ShouldNotHaveWarning("CA1014");
+        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "true");
+    }
+
+    /// <summary>A10: a repository turns them on with its own keys, because no NoWarn of the SDK wins over a key.</summary>
+    [Fact]
+    public async Task RepositoryGlobalConfig_TurnsTheDocumentationWarningsOn()
+    {
+        await using var project = SdkProjectBuilder.Create(Fixture);
+        project.AddFile(".globalconfig", """
+            is_global = true
+            global_level = 100
+
+            dotnet_diagnostic.CS1591.severity = warning
+            dotnet_diagnostic.CS1573.severity = warning
+            dotnet_diagnostic.CA1014.severity = warning
+            """);
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", UndocumentedCode)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldHaveWarning("CS1591").ShouldHaveWarning("CS1573").ShouldHaveWarning("CA1014");
+    }
+
     private static bool IsDecidedByTheRiderFile(string id, string[] categories)
     {
         // Inspections without a category that jb reports for C# (jb 2026.3.1).

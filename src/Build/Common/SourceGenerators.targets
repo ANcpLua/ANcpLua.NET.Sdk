@@ -33,10 +33,6 @@
                       IsImplicitlyDefined="true" />
   </ItemGroup>
 
-  <PropertyGroup Condition="'$(UseInterceptors)' == 'true'">
-    <NoWarn>$(NoWarn);RSEXPERIMENTAL002</NoWarn>
-  </PropertyGroup>
-
   <PropertyGroup Condition="'$(_IsSourceGeneratorProject)' == 'true'">
     <EnforceExtendedAnalyzerRules Condition="'$(EnforceExtendedAnalyzerRules)' == ''">true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>

@@ -157,6 +157,24 @@ A rule is on when it meets all of these, and off when it fails one. The reason c
 | CS1591, CS1573, CS1712 (missing XML documentation) | `none` | convention; nothing is wrong with the code |
 | every other compiler warning | compiler default | the compiler's own messages name the edit |
 
+The SDK writes documentation files (`GenerateDocumentationFile`), so CS1591 and CS1573 reach every SDK
+project. Until 2026-12-11 the SDK also put CS1591, CS1573 and CA1014 into each project's `NoWarn`, and
+RSEXPERIMENTAL002 into that of a project with `UseInterceptors`. A `NoWarn` hides an id from both
+engines and wins over a repository's own key, and RefTrace 0.18.0 listed them in the header of every
+SDK project as hidden ids that no file of its repository names. The set's keys decide the first three
+now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
+
+- CS1591 and CS1573: a project with `GenerateDocumentationFile` and an undocumented public type reported
+  both without the set and neither with it; the set's `none` keys suffice.
+- CA1014: a global key `warning` made the build report it, the set's `none` (and `AnalysisMode` `None`)
+  kept it off, and a `NoWarn` hid it even next to the key `warning`.
+- RSEXPERIMENTAL002 is the experimental-API id of Roslyn's interceptor API
+  (`GetInterceptableLocation`). With Microsoft.CodeAnalysis.CSharp 4.12.0 a call to it was an error,
+  and a global key `none` silenced it, so the compiler honours the key. With 5.12.0, the SDK's
+  `RoslynVersion` and the version it gives generators, the call reported nothing: the API is no
+  longer experimental. The id needs neither a `NoWarn` nor a key, and the set has none for it. No
+  ANcpLua repository set `UseInterceptors` (searched 2026-12-11).
+
 **Code style analyzers (IDE), 13 on, 110 off.**
 
 | Family | Rules | State | Reason |
@@ -462,6 +480,17 @@ IDE0066 findings that were left came back unchanged, and no warning or note was 
 reports an interpolated string whose holes are all strings, where the fix changes nothing: at least
 10 of the 22 `AppendLine` findings were of that kind. The other 12 format a number into generated
 C# source.
+
+### A10
+
+When a project uses the SDK, which writes documentation files, then the build reports none of CS1591,
+CS1573 and CA1014 for code that has all three; and when the repository's own `.globalconfig` sets the
+three to `warning`, the build reports all three, because no `NoWarn` of the SDK wins over the key.
+
+**Proof:** `RuleSetTests.Sdk_TurnsTheDocumentationWarningsOffThroughTheSet` and
+`RuleSetTests.RepositoryGlobalConfig_TurnsTheDocumentationWarningsOn` pass; with the SDK's former
+`NoWarn` in `Common.props`, the second failed (2026-12-11). The probes under "The curation by
+family", Compiler, measured each id.
 
 ## Open questions
 
