@@ -35,8 +35,18 @@ dotnet run --project tools/ConfigFilesGenerator
 The generator keeps the severity and the comment lines a rule already has. In the curated files of the
 shared rule set (`Compiler.editorconfig` and `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig`)
 it writes a rule it sees for the first time as `none` with `# Off: Not curated yet`, so no rule turns on
-without a decision (`docs/specs/shared-rule-set.md`). For other analyzer packages a new rule keeps its
-authors' default severity.
+without a decision (`docs/specs/shared-rule-set.md`).
+
+An analyzer package that ships `buildTransitive/editorconfig/Default.editorconfig` in the two states owns
+its rules' states (ANcpLua.Analyzers from 3.2.0; `PackageRuleStates.cs`). For each rule its analyzers
+report, the generator takes the severity and the `# Fix:` or `# Off:` line from that file and keeps none
+of the SDK file's own lines. A rule the file does not decide, or decides as `suggestion` or without its
+line, is written as `none` with an `# Off:` line that names the package; a rule the package deletes drops
+out, because only reported rules are written. Both mismatches print a line. A file at that path that
+decides no rule in the two states counts as no file, so another package's file of that name changes
+nothing. `PackageRuleStatesTests`
+covers them, and `RuleSetTests` A2 checks the written file. For other analyzer packages a new rule keeps
+its authors' default severity.
 
 ## When to Run Each Tool
 

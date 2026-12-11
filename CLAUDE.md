@@ -152,7 +152,12 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   nothing else, through a `PackageReference` to `ANcpLua.NET.Sdk`
   (`src/Build/Package/ANcpLua.NET.Sdk.props`, packed as `build/ANcpLua.NET.Sdk.props`).
 - `tools/ConfigFilesGenerator` writes a CA or IDE rule it sees for the first time as `none` with
-  "Not curated yet"; analyzer packages outside the curated families keep their authors' severities.
+  "Not curated yet". An analyzer package that ships its rules' states in
+  `buildTransitive/editorconfig/Default.editorconfig` owns them (ANcpLua.Analyzers from 3.2.0): the
+  generator copies each state with its `# Fix:` or `# Off:` line from the package version
+  `Version.props` pins, writes a rule that file does not decide as `none`, and drops a rule the package
+  no longer has. Change such a state in the package, not here. Other analyzer packages keep their
+  authors' severities.
 - After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
   the command) and decide what `RuleSetTests` then names.
 

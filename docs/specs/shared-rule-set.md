@@ -46,9 +46,9 @@ Terms used below:
 - The rules of analyzer packages that a repository adds itself: xunit.analyzers, MSTest.Analyzers,
   AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.Analyzers,
   Microsoft.VisualStudio.Threading.Analyzers, ANcpLua.Analyzers and ANcpLua.Fprog.Analyzers. They
-  fire only where the package is referenced, and their authors decide them. The files
-  `Analyzer.<package>.editorconfig` in `src/Config` keep the severities they had. Q2 asks whether
-  they get fix lines too.
+  fire only where the package is referenced, and their authors decide them. A package that ships its
+  rules in the two states of this set owns them, and the SDK copies them (ANcpLua.Analyzers from 3.2.0,
+  Q2); the other files `Analyzer.<package>.editorconfig` in `src/Config` keep the severities they had.
 - Unity and Unreal inspections, and languages other than C#.
 - The second half of G2, the same findings on a laptop and in CI for one commit. The set removes the
   one cause it had here (code-style rules that ran only in CI and Release builds), but no
@@ -109,7 +109,8 @@ What held before this change, and what the probes for it showed. Commits are of 
 | `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` | 327 CA rules | the generator, decisions by hand |
 | `Rider.editorconfig` | 341 Rider inspections | hand |
 | `CodingStyle.editorconfig`, `NamingConvention.editorconfig` | style preferences that cleanup applies; they report nothing | hand |
-| `Analyzer.<package>.editorconfig` | rules of analyzer packages (out of scope above) | the generator |
+| `Analyzer.ANcpLua.Analyzers.editorconfig` | the AL rules, in the states the package ships | the generator, from `buildTransitive/editorconfig/Default.editorconfig` of the version `Version.props` pins |
+| `Analyzer.<package>.editorconfig` | rules of the other analyzer packages (out of scope above) | the generator |
 
 A rule has two states. On is `warning` or `error` with a `# Fix:` line that names the text edit.
 Off is `none` with an `# Off:` line that names the reason. There is no `suggestion`: a finding that
@@ -318,6 +319,11 @@ the key: `Global.editorconfig` 50, `Compiler.editorconfig` 40, `Rider.editorconf
   `# Off: Not curated yet`: `tools/ConfigFilesGenerator` writes it so, and `AnalysisMode` `None` is
   meant to keep it off before the generator has run (not observed yet: no SDK has added a rule since).
   Deciding it means replacing that line with a fix or a reason.
+- An AL rule's state changes in ANcpLua.Analyzers (its `RuleStateCatalog`), not here. The generator
+  copies the states of the version `Version.props` pins, so raising that version brings the package's
+  changes: a rule the package deletes drops out of the file, and a rule its file does not decide is
+  written as `none` with an `# Off:` line that names the package. `PackageRuleStatesTests` covers
+  both cases.
 - After raising jb, refresh the inspection list with the new jb on the `PATH` (this repository pins
   none) and run `dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
   --filter-class "*RuleSetTests"`. A1's test names every inspection that the new jb reports as a
@@ -357,8 +363,9 @@ When a rule of the set is on, then a `# Fix:` line above it names the text edit;
 `# Off:` line names the reason. No rule has a third state.
 
 **Proof:** `RuleSetTests.CuratedFiles_NameAFixForEachRuleThatIsOnAndAReasonForEachThatIsOff` passes
-over `Rider.editorconfig`, `Global.editorconfig`, `Compiler.editorconfig` and
-`Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig`.
+over `Rider.editorconfig`, `Global.editorconfig`, `Compiler.editorconfig`,
+`Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` and, from ANcpLua.Analyzers 3.2.0 on
+(2026-12-11), `Analyzer.ANcpLua.Analyzers.editorconfig`.
 
 ### A3
 
@@ -499,6 +506,11 @@ family", Compiler, measured each id.
   `jb inspectcode` does? Unverified: the probes ran jb, which shares Rider's engine. Opening nami in
   Rider with the set and looking for a `RedundantNameQualifier` highlight settles it. If it does
   not, the Rider part also has to reach the repository's own `.editorconfig`.
-- **Q2** Do the analyzer packages get the same treatment, a fix line or a reason for each rule? The
-  owner decides: ANcpLua.Analyzers (85 rules, 34 of them at `suggestion`) and ANcpLua.Fprog.Analyzers
-  are the owner's, and their `suggestion` rules are a third state this set otherwise does not have.
+- **Q2** Do the analyzer packages get the same treatment, a fix line or a reason for each rule?
+  Decided for ANcpLua.Analyzers on 2026-12-10: yes, and the package owns the states. Its 3.2.0
+  (commit `d7b58e2`, 2026-12-11) puts 39 rules on and 46 off and ships them in
+  `buildTransitive/editorconfig/Default.editorconfig`, which the generator copies. Against the SDK's
+  file for 3.1.0, AL1700 went from `suggestion` to `warning`, 13 rules from `warning` to `none` and 33
+  from `suggestion` to `none`. ANcpLua.Fprog.Analyzers 0.17.0 ships no such file, and the SDK neither
+  injects nor references it, so `src/Config` has no file for it; once both change, the generator
+  copies its states the same way.

@@ -11,12 +11,15 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
 {
     private static readonly string s_config = RepositoryRoot.Locate()["src/Config"];
 
+    // The set's curated files, and the file of each analyzer package that ships its rules' states
+    // (tools/ConfigFilesGenerator/PackageRuleStates.cs copies them from the package).
     private static readonly string[] s_curatedFiles =
     [
         "Rider.editorconfig",
         "Global.editorconfig",
         "Compiler.editorconfig",
-        "Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig"
+        "Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig",
+        "Analyzer.ANcpLua.Analyzers.editorconfig"
     ];
 
     // A member that nothing uses: IDE0051 in the build, UnusedMember.Local in Rider.

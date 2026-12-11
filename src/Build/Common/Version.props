@@ -65,10 +65,12 @@
          VersionEnforcement.targets), so SDK-defined variables are no longer "undefined".
          2.1.4: AL1012 skips using declarations. 2.1.6: bundles ANcpLua.Roslyn.Utilities 3.0.0. 2.1.7: CompilerVisibleProperty reaches consumers (AL1406/AL1407/AL1601/AL1011). 2.1.8: AL1210 only suggests existing overloads. 3.0.0: compiled against Roslyn 5.12, so it needs SDK 11.0.100+ (older compilers report CS9057). 3.0.1: removes AL1504, AL1505 and AL1800-AL1802; help links point at the release tag. Point truth only at an indexed version:
          an unpublished one fails every restore with NU1102.
-         Bundled per-rule editorconfig in src/Config/Analyzer.ANcpLua.Analyzers.editorconfig
-         is regenerated from the published DLL's HelpLinkUri by ConfigFilesGenerator. -->
+         3.2.0: each rule is on with a fix line or off with a reason, and the package ships those states in
+         buildTransitive/editorconfig/Default.editorconfig. ConfigFilesGenerator writes
+         src/Config/Analyzer.ANcpLua.Analyzers.editorconfig from the package at this version: its rules,
+         their help links, and each state with its fix line or reason. -->
     <!-- renovate: datasource=nuget depName=ANcpLua.Analyzers -->
-    <ANcpLuaAnalyzersVersion>3.1.0</ANcpLuaAnalyzersVersion>
+    <ANcpLuaAnalyzersVersion>3.2.0</ANcpLuaAnalyzersVersion>
     <NetAnalyzersVersion Condition="'$(NetAnalyzersVersion)' == ''">$(DotNetSdkVersion)</NetAnalyzersVersion>
     <!-- renovate: datasource=nuget depName=Microsoft.Sbom.Targets -->
     <SbomTargetsVersion>4.1.13</SbomTargetsVersion>

@@ -408,9 +408,26 @@ async Task GenerateEditorConfigForAnalyzers()
 
         if (rules.Count > 0)
         {
+            // A package that ships its rules' states owns them: each rule takes its state and its "# Fix:" or
+            // "# Off:" line from the package, and the SDK's file keeps none of its own. A rule the package
+            // deletes drops out of the file, because only the rules its analyzers report are written.
+            var packageStates = await GetPackageRuleStates(packageId, packageVersion).ConfigureAwait(false);
+            if (packageStates is not null)
+            {
+                var reportedRuleIds = rules.Select(static rule => rule.Id).ToArray();
+                foreach (var ruleId in packageStates.Undecided(reportedRuleIds))
+                    Console.WriteLine($"{packageId}@{packageVersion}: {PackageRuleStates.PathInPackage} does not decide {ruleId}; written as off.");
+                foreach (var ruleId in packageStates.NotReported(reportedRuleIds))
+                    Console.WriteLine($"{packageId}@{packageVersion}: {PackageRuleStates.PathInPackage} decides {ruleId}, which none of its analyzers reports; left out.");
+            }
+
             var sb = new StringBuilder();
             sb.AppendLine("# global_level controls precedence across multiple global AnalyzerConfig files.");
             sb.AppendLine("# Keep distinct values to avoid equal-level conflicts (which are ignored).");
+            // Above is_global, where GetConfiguration drops comments, so the next run does not keep a second copy.
+            if (packageStates is not null)
+                sb.AppendLine(CultureInfo.InvariantCulture,
+                    $"# Each rule's state and its Fix or Off line come from {packageId} {packageVersion}, file {PackageRuleStates.PathInPackage}.");
             sb.AppendLine("is_global = true");
             sb.AppendLine(CultureInfo.InvariantCulture, $"global_level = {globalLevelsByPackageId[packageId]}");
 
@@ -424,14 +441,27 @@ async Task GenerateEditorConfigForAnalyzers()
 
             foreach (var rule in rules.OrderBy(static rule => rule.Id, StringComparer.Ordinal))
             {
-                var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
-                // Curated packages: a new rule stays off until someone decides it. Other packages
-                // keep the severity their authors chose.
-                var isCurated = curatedAnalyzerPackages.Contains(packageId);
-                var isNewCuratedRule = isCurated && currentRuleConfiguration is null;
-                var severity = currentRuleConfiguration is not null
-                    ? currentRuleConfiguration.Severity
-                    : isCurated ? null : rule.DefaultEffectiveSeverity;
+                string severity;
+                string[] comments;
+                if (packageStates is not null)
+                {
+                    var state = packageStates.StateOf(rule.Id);
+                    severity = state.Severity;
+                    comments = [state.Comment];
+                }
+                else
+                {
+                    var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
+                    // Curated packages: a new rule stays off until someone decides it. Other packages
+                    // keep the severity their authors chose.
+                    var isCurated = curatedAnalyzerPackages.Contains(packageId);
+                    severity = GetSeverity(currentRuleConfiguration is not null
+                        ? currentRuleConfiguration.Severity
+                        : isCurated ? null : rule.DefaultEffectiveSeverity);
+                    comments = currentRuleConfiguration is { Comments.Length: > 0 } ? currentRuleConfiguration.Comments
+                        : isCurated && currentRuleConfiguration is null ? [UncuratedRuleComment]
+                        : [];
+                }
 
                 sb.AppendLine(CultureInfo.InvariantCulture, $"# {rule.Id}: {rule.Title}");
                 var helpLink = NormalizeHelpLink(rule.Url, rule.Id);
@@ -439,13 +469,10 @@ async Task GenerateEditorConfigForAnalyzers()
 
                 sb.AppendLine(CultureInfo.InvariantCulture, $"# Enabled: {rule.Enabled}, Severity: {GetSeverity(rule.DefaultSeverity)}");
 
-                if (currentRuleConfiguration?.Comments.Length > 0)
-                    foreach (var comment in currentRuleConfiguration.Comments)
-                        sb.AppendLine(comment);
-                else if (isNewCuratedRule)
-                    sb.AppendLine(UncuratedRuleComment);
+                foreach (var comment in comments)
+                    sb.AppendLine(comment);
 
-                sb.AppendLine(CultureInfo.InvariantCulture, $"dotnet_diagnostic.{rule.Id}.severity = {GetSeverity(severity)}");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"dotnet_diagnostic.{rule.Id}.severity = {severity}");
                 sb.AppendLine();
             }
 
@@ -964,6 +991,30 @@ static async Task<Assembly[]> GetAnalyzerReferences(string packageId, NuGetVersi
     }
 
     return [.. result];
+}
+
+// The states the package ships for its rules, or null when it ships none (docs/specs/shared-rule-set.md).
+static async Task<PackageRuleStates?> GetPackageRuleStates(string packageId, NuGetVersion version)
+{
+    using var package = await DownloadNuGetPackage(packageId, version, NullLogger.Instance, CancellationToken.None)
+        .ConfigureAwait(false);
+    var packageReader = package.PackageReader
+                        ?? throw new InvalidOperationException($"Downloaded package '{packageId}' has no reader.");
+    var path = packageReader.GetFiles().FirstOrDefault(static file =>
+        string.Equals(file.Replace('\\', '/'), PackageRuleStates.PathInPackage, StringComparison.OrdinalIgnoreCase));
+    if (path is null)
+        return null;
+
+    using var reader = new StreamReader(packageReader.GetStream(path));
+    var lines = new List<string>();
+    while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
+        lines.Add(line);
+
+    var states = PackageRuleStates.Parse($"{packageId} {version}", lines);
+    if (states is null)
+        Console.WriteLine($"{packageId}@{version}: {PackageRuleStates.PathInPackage} decides no rule in the two states; the SDK file's lines stay.");
+
+    return states;
 }
 
 static (AnalyzerConfiguration[] Rules, string[] Unknowns) GetConfiguration(FullPath editorconfig)
