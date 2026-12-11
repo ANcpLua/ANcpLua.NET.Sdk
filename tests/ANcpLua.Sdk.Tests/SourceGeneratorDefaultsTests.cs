@@ -12,7 +12,8 @@ public abstract class SourceGeneratorDefaultsTests(PackageFixture fixture, NetSd
     [
         "_IsSourceGeneratorProject",
         "SourceGeneratorRoslynVersion",
-        "RoslynVersion"
+        "RoslynVersion",
+        "EnforceExtendedAnalyzerRules"
     ];
 
     private SdkProjectBuilder CreateProject(string sdkName = SdkName) =>
@@ -110,6 +111,71 @@ public abstract class SourceGeneratorDefaultsTests(PackageFixture fixture, NetSd
         result.ShouldHaveRecordedProperty("SourceGeneratorRoslynVersion", null);
     }
 
+    // The shape of ErrorOrX.Generators.Tests: a test project named after the generator it tests, on the
+    // SDK, that sets nothing. It reads files, which the component rules forbid (RS1035).
+    [Fact]
+    public async Task Build_WhenNameContainsGeneratorAndEndsInTests_IsNoRoslynComponent()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithFilename("Sample.Generators.Tests.csproj")
+            .WithOutputType(Val.Library)
+            .AddSource("GeneratorTests.cs", "public class GeneratorTests { }")
+            .BuildAsync();
+
+        AssertIsNoRoslynComponent(result);
+    }
+
+    // The shape of ANcpLua.Analyzers.Tests, under a name that says nothing about tests: the project file
+    // sets IsTestProject.
+    [Fact]
+    public async Task Build_WhenNameContainsAnalyzerAndIsTestProjectIsTrue_IsNoRoslynComponent()
+    {
+        await using var project = CreateProject();
+        project.WithPackage("xunit.v3.mtp-v2", "3.2.1");
+
+        var result = await project
+            .WithFilename("Sample.AnalyzerSpecs.csproj")
+            .WithProperty("IsTestProject", "true")
+            .AddSource("AnalyzerSpecs.cs", PassingTest)
+            .BuildAsync();
+
+        AssertIsNoRoslynComponent(result);
+    }
+
+    // The SDK's test variant marks the project as a test project itself.
+    [Fact]
+    public async Task Build_WhenTestSdkProjectNameContainsAnalyzer_IsNoRoslynComponent()
+    {
+        await using var project = CreateProject(SdkTestName);
+
+        var result = await project
+            .WithFilename("Sample.AnalyzerSpecs.csproj")
+            .AddSource("AnalyzerSpecs.cs", PassingTest)
+            .BuildAsync();
+
+        AssertIsNoRoslynComponent(result);
+    }
+
+    // IsRoslynComponent is a decision of the project; the test-project exclusion covers only the name check.
+    [Fact]
+    public async Task Build_WhenNameEndsInTestsAndIsRoslynComponentIsTrue_DefaultsRoslynVersion()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithFilename("Sample.Generators.Tests.csproj")
+            .WithOutputType(Val.Library)
+            .WithTargetFramework(Tfm.NetStandard20)
+            .WithProperty("IsRoslynComponent", "true")
+            .AddSource("Gen.cs", "public class Gen { }")
+            .BuildAsync();
+
+        AssertUsesDefaultRoslynVersion(result);
+        result.ShouldHaveRecordedProperty("EnforceExtendedAnalyzerRules", "true");
+    }
+
     [Fact]
     public async Task Build_WhenSourceGeneratorRoslynVersionIsExplicit_UsesExplicitVersion()
     {
@@ -168,6 +234,24 @@ public abstract class SourceGeneratorDefaultsTests(PackageFixture fixture, NetSd
 
         result.ShouldHaveRecordedProperty("_IsSourceGeneratorProject", "true");
         result.ShouldHaveRecordedProperty("SourceGeneratorRoslynVersion", GetRequiredRecordedProperty(result, "RoslynVersion"));
+        Assert.DoesNotContain(result.GetMsBuildItems("PackageReference"),
+            static item => item.Contains("Microsoft.CodeAnalysis.CSharp", StringComparison.Ordinal));
+    }
+
+    private const string PassingTest = """
+        public class AnalyzerSpecs
+        {
+            [Fact]
+            public void Holds() => Assert.True(true);
+        }
+        """;
+
+    private static void AssertIsNoRoslynComponent(BuildResult result)
+    {
+        result.ShouldSucceed();
+        result.ShouldHaveRecordedProperty("_IsSourceGeneratorProject", null);
+        result.ShouldHaveRecordedProperty("SourceGeneratorRoslynVersion", null);
+        result.ShouldHaveRecordedProperty("EnforceExtendedAnalyzerRules", null);
         Assert.DoesNotContain(result.GetMsBuildItems("PackageReference"),
             static item => item.Contains("Microsoft.CodeAnalysis.CSharp", StringComparison.Ordinal));
     }

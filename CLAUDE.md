@@ -94,13 +94,9 @@ imported directly by `Sdk.props`. (`Common.props` is imported directly only in t
 
 | Property                    | Detection logic |
 |-----------------------------|-----------------|
-| `IsTestProject`             | `ANcpLuaSdkName == ANcpLua.NET.Sdk.Test`, or name ends in `.Test`/`.Tests`, or an `AncpLuaTest` ProjectCapability |
+| `IsTestProject`             | `ANcpLuaSdkName == ANcpLua.NET.Sdk.Test` (`Common.props`); otherwise the project sets it, or a test package such as Microsoft.NET.Test.Sdk does. The SDK reads no test project from a name. |
 | `ANcpLuaSingleFileApp`      | `FileBasedProgram == true` (.NET 10+ `#:sdk` file-based program) |
-| `_IsSourceGeneratorProject` | `IsRoslynComponent == true`, or lowercased project name contains `analyzer` or `generator`, or `IsSourceGenerator == true` |
-| `IsWebProject` / `IsApiProject` | name ends in `.Web`/`.Api`, or an `AncpLuaWeb`/`AncpLuaApi` ProjectCapability |
-
-Capability-based detection (`ProjectCapability` items) is the preferred path; filename
-matching is the fallback. See `Directory.Build.targets`.
+| `_IsSourceGeneratorProject` | `IsRoslynComponent == true` or `IsSourceGenerator == true`; or the lowercased project name contains `analyzer` or `generator`, unless `IsTestProject == true` or the name ends in `.Tests`/`.Test` (a generator's tests read files, which `EnforceExtendedAnalyzerRules` forbids; seen in ErrorOrX and ANcpLua.Analyzers, 2026-12-10) |
 
 ## Core defaults
 
