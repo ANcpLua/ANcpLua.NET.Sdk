@@ -13,7 +13,6 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     private static readonly string[] s_defaults =
     [
         "RestoreEnableAnalyzerAssets",
-        "RestoreUseStaticGraphEvaluation",
         "RestoreSerializeGlobalProperties",
         "Deterministic",
         "Features",
@@ -42,6 +41,18 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         }
         """;
 
+    // DateTime.UtcNow, which BannedSymbols.txt bans, and Math.Round without MidpointRounding, which it does not.
+    private const string BannedApiCalls = """
+        namespace Consumer;
+
+        /// <summary>Sample.</summary>
+        public static class Sample
+        {
+            /// <summary>Ticks, rounded.</summary>
+            public static double Ticks() => System.Math.Round(System.DateTime.UtcNow.Ticks / 3.0);
+        }
+        """;
+
     // An analyzer package the SDK does not add: its analyzers reach project.assets.json only with
     // RestoreEnableAnalyzerAssets.
     private const string AnalyzerPackage = "ANcpLua.Analyzers";
@@ -50,7 +61,7 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     [Fact]
     public async Task Build_SetsTheBuildAndRestoreDefaultsAndTheRuleSetProperties()
     {
-        await using var project = CreateProject(s_defaults);
+        await using var project = CreateProject([.. s_defaults, "RestoreUseStaticGraphEvaluation"]);
 
         var result = await project
             .WithOutputType(Val.Library)
@@ -59,7 +70,6 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 
         result.ShouldSucceed();
         result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
-        result.ShouldHaveRecordedProperty("RestoreUseStaticGraphEvaluation", "true");
         result.ShouldHaveRecordedProperty("RestoreSerializeGlobalProperties", "true");
         result.ShouldHaveRecordedProperty("Deterministic", "true");
         result.ShouldHaveRecordedProperty("Features", "strict");
@@ -75,6 +85,8 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("AnalysisLevel", "latest");
         result.ShouldHaveRecordedProperty("AnalysisMode", "None");
+        // Restore keeps NuGet's own default (Build_WhenATargetRestoresAGeneratedProjectInASolutionBuild_* says why).
+        result.ShouldHaveRecordedProperty("RestoreUseStaticGraphEvaluation", null);
     }
 
     [Fact]
@@ -109,7 +121,7 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         // On GitHub Actions the SDK would set true; the project's false stays.
         result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
         // The defaults it does not set stay.
-        result.ShouldHaveRecordedProperty("RestoreUseStaticGraphEvaluation", "true");
+        result.ShouldHaveRecordedProperty("RestoreSerializeGlobalProperties", "true");
         result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", "true");
 
         using var assets = await ReadAssetsAsync(project);
@@ -196,20 +208,32 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     /// <summary>
     ///     A PackageReference to the SDK brought the rule set until 5.1. Since 6.0 it would build without it and
     ///     without a word, and Renovate merges an ANcpLua.* major on green CI, so the build fails and names the move.
+    ///     With ExcludeAssets="build;buildTransitive" NuGet imports none of the package's props, and 6.0.x built clean
+    ///     (debunk D4.5, 2026-12-11); the package's content file stops that build in the compiler.
     /// </summary>
-    [Fact]
-    public async Task Build_WhenAProjectReferencesTheSdkAsAPackage_FailsAndNamesTheMove()
+    [Theory]
+    [InlineData(null, "error ANCPSDK004")]
+    [InlineData("build;buildTransitive", "error CS1029")]
+    [InlineData("build;buildTransitive;buildMultitargeting;analyzers", "error CS1029")]
+    public async Task Build_WhenAProjectReferencesTheSdkAsAPackage_FailsAndNamesTheMove(string? excludeAssets, string error)
     {
         await using var project = CreateProject();
+
+        var reference = new XElement("PackageReference",
+            new XAttribute("Include", PackageFixture.SdkName),
+            new XAttribute("Version", Fixture.Version));
+        if (excludeAssets is not null)
+            reference.Add(new XAttribute("ExcludeAssets", excludeAssets));
 
         var result = await project
             .WithoutSdkElement()
             .WithOutputType(Val.Library)
-            .WithPackage(PackageFixture.SdkName, Fixture.Version)
+            .WithAdditionalProjectElement(new XElement("ItemGroup", reference))
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(["--configuration", "Release"]);
 
         Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(error, result.Output, StringComparison.Ordinal);
         Assert.Contains("ANCPSDK004", result.Output, StringComparison.Ordinal);
         Assert.Contains("Moving to 6.0", result.Output, StringComparison.Ordinal);
     }
@@ -342,7 +366,7 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     {
         string[] arguments =
         [
-            "msbuild", "web/web.esproj", "-getItem:EditorConfigFiles",
+            "msbuild", "web/web.esproj", "-getItem:EditorConfigFiles", "-getItem:Analyzer", "-getItem:AdditionalFiles",
             .. s_defaults.Select(static property => "-getProperty:" + property)
         ];
         var evaluation = await project.RunDotnetAsync(arguments);
@@ -514,6 +538,167 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 
         Assert.False(result.HasError("CA1708"));
         Assert.False(result.HasWarning("CA1708"));
+    }
+
+    /// <summary>
+    ///     The banned APIs reach every consumer: 6.0.0 to 6.0.x shipped no list (debunk D4.7, 2026-12-11), and 5.x had
+    ///     given it to its project-SDK consumers only. Math.Round without MidpointRounding is not banned any more
+    ///     (src/Config/BannedSymbols.txt says why).
+    /// </summary>
+    [Fact]
+    public async Task Build_WhenCodeCallsABannedApi_ReportsRS0030WithTheReplacement()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", BannedApiCalls)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed();
+        var ban = Assert.Single(result.Sarif?.AllResults() ?? [], static r => r.RuleId == "RS0030");
+        Assert.Equal("warning", ban.Level);
+        Assert.Contains("DateTime.UtcNow", ban.Message?.Text, StringComparison.Ordinal);
+        Assert.Contains("TimeProvider", ban.Message?.Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Paperless and ErrorOrX reference Microsoft.CodeAnalysis.BannedApiAnalyzers themselves. With the copy the SDK
+    ///     ships beside it, the compiler ran the analyzer twice and reported every ban twice (2026-12-11).
+    /// </summary>
+    [Fact]
+    public async Task Build_WhenTheProjectReferencesBannedApiAnalyzersItself_ReportsEachBanOnce()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .WithPackage("Microsoft.CodeAnalysis.BannedApiAnalyzers", "5.6.0")
+            .AddSource("Sample.cs", BannedApiCalls)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed();
+        Assert.Single(result.Sarif?.AllResults() ?? [], static r => r.RuleId == "RS0030");
+    }
+
+    /// <summary>
+    ///     A build service counts as CI by the variable it sets, in the value it sets it to (Build/Common/Common.props
+    ///     lists them). 6.0.x compared each flag with 'true': CI=1, CI=woodpecker and one service variable set alone
+    ///     built as a laptop does (debunk D4.3, 2026-12-11).
+    /// </summary>
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("CI=true", true)]
+    [InlineData("CI=1", true)]
+    [InlineData("CI=woodpecker", true)]
+    [InlineData("CI=0", false)]
+    [InlineData("CI=false", false)]
+    [InlineData("CI=no", false)]
+    [InlineData("GITHUB_ACTIONS=true", true)]
+    [InlineData("GITHUB_ACTIONS=1", true)]
+    [InlineData("TF_BUILD=True", true)]
+    [InlineData("APPVEYOR=True", true)]
+    [InlineData("GITLAB_CI=true", true)]
+    [InlineData("TRAVIS=true", true)]
+    [InlineData("CIRCLECI=true", true)]
+    [InlineData("BUILDKITE=true", true)]
+    [InlineData("DRONE=true", true)]
+    [InlineData("JENKINS_URL=https://jenkins.example/", true)]
+    [InlineData("BITBUCKET_BUILD_NUMBER=7", true)]
+    [InlineData("CODEBUILD_BUILD_ID=build:7", true)]
+    [InlineData("TEAMCITY_VERSION=2025.11", true)]
+    [InlineData("JB_SPACE_API_URL=https://space.example/api", true)]
+    [InlineData("BUILD_ID=7;BUILD_URL=https://jenkins.example/job/a/7/", true)]
+    [InlineData("BUILD_ID=7;PROJECT_ID=project", true)]
+    [InlineData("BUILD_ID=7", false)]
+    public async Task CiDetection_FollowsWhatTheBuildServiceSets(string variables, bool isCi)
+    {
+        await using var project = CreateProject();
+        (string Name, string Value)[] environment =
+        [
+            .. variables.Split(';', StringSplitOptions.RemoveEmptyEntries)
+                .Select(static variable => variable.Split('=', 2))
+                .Select(static pair => (pair[0], pair[1]))
+        ];
+
+        var (exitCode, output) = await project.WithOutputType(Val.Library).RunDotnetAsync(environment,
+            "msbuild", project.ProjectFilename, "-getProperty:ContinuousIntegrationBuild", "-getProperty:TreatWarningsAsErrors");
+
+        Assert.True(exitCode is 0, output);
+        using var evaluation = JsonDocument.Parse(output[output.IndexOf('{', StringComparison.Ordinal)..]);
+        var properties = evaluation.RootElement.GetProperty("Properties");
+        Assert.Equal(isCi ? "true" : "", properties.GetProperty("ContinuousIntegrationBuild").GetString());
+        Assert.Equal(isCi ? "true" : "false", properties.GetProperty("TreatWarningsAsErrors").GetString());
+    }
+
+    /// <summary>
+    ///     A change of CI mode compiles again: after a Debug build, `GITHUB_ACTIONS=true dotnet build` skipped
+    ///     CoreCompile and ended with exit 0 and no output, where a clean build failed (debunk D4.4, 2026-12-11).
+    /// </summary>
+    [Fact]
+    public async Task Build_InCiAfterALocalDebugBuild_CompilesAgainAndFailsOnTheWarning()
+    {
+        await using var project = CreateProject();
+        project.WithOutputType(Val.Library).AddSource("Sample.cs", UnusedPrivateMember);
+
+        var local = await project.BuildAsync(["--configuration", "Debug"]);
+        local.ShouldSucceed().ShouldHaveWarning("IDE0051");
+
+        // The same tree, no file written again; only the environment says CI.
+        var ci = await project.BuildAsync(["--configuration", "Debug"], [.. project.GitHubEnvironmentVariables]);
+
+        Assert.NotEqual(0, ci.ExitCode);
+        Assert.True(ci.HasError("IDE0051"), ci.Output);
+    }
+
+    /// <summary>
+    ///     6.0 turned RestoreUseStaticGraphEvaluation on. A solution's restore never saw it, but a target that restores
+    ///     a generated project inside the build did, and that restore wrote no project.assets.json: NETSDK1004 in
+    ///     nami's test fixtures, which needed a shim (nami 7d30ac9), and in this consumer (2026-12-11).
+    /// </summary>
+    [Fact]
+    public async Task Build_WhenATargetRestoresAGeneratedProjectInASolutionBuild_TheGeneratedProjectBuilds()
+    {
+        await using var project = CreateProject();
+        project
+            .WithOutputType(Val.Library)
+            .WithAdditionalProjectElement(RestoreAndBuildAGeneratedProjectTarget())
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }");
+        project.AddFile("Consumer.slnx", $"""
+            <Solution>
+              <Project Path="{project.ProjectFilename}" />
+            </Solution>
+            """);
+
+        var (exitCode, output) = await project.RunDotnetAsync("build", "Consumer.slnx");
+
+        Assert.True(exitCode is 0, output);
+        Assert.DoesNotContain("NETSDK1004", output, StringComparison.Ordinal);
+    }
+
+    // A target that writes a project under obj/, restores it as nami's tests/GeneratedFixtures.targets does, and builds it.
+    private static XElement RestoreAndBuildAGeneratedProjectTarget()
+    {
+        const string RemovedProperties = "BuildingSolutionFile;CurrentSolutionConfigurationContents;TargetFramework";
+        return new XElement("Target", new XAttribute("Name", "BuildGeneratedProject"), new XAttribute("BeforeTargets", "Build"),
+            new XElement("PropertyGroup",
+                new XElement("_Generated", "$(MSBuildProjectDirectory)/$(IntermediateOutputPath)generated/Generated.csproj")),
+            new XElement("WriteLinesToFile",
+                new XAttribute("File", "$(_Generated)"),
+                new XAttribute("Overwrite", "true"),
+                new XAttribute("WriteOnlyWhenDifferent", "true"),
+                new XAttribute("Lines",
+                    "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework>" +
+                    "<OutputType>Library</OutputType></PropertyGroup></Project>")),
+            new XElement("MSBuild",
+                new XAttribute("Projects", "$(_Generated)"),
+                new XAttribute("Targets", "Restore"),
+                new XAttribute("Properties", "MSBuildIsRestoring=true"),
+                new XAttribute("RemoveProperties", RemovedProperties)),
+            new XElement("MSBuild",
+                new XAttribute("Projects", "$(_Generated)"),
+                new XAttribute("Targets", "Build"),
+                new XAttribute("RemoveProperties", RemovedProperties)));
     }
 
     // A target that reports an MSBuild warning before Build.

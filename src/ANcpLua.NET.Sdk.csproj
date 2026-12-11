@@ -7,8 +7,18 @@
     <Version>0.0.0-local</Version>
     <NuspecProperties>$(NuspecProperties);version=$(Version)</NuspecProperties>
     <NuspecProperties>$(NuspecProperties);RepositoryBranch=$(GITHUB_REF_NAME);RepositoryUrl=$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY);RepositoryCommit=$(GITHUB_SHA)</NuspecProperties>
+    <!-- The nuspec copies the banned-API analyzer out of its restored package (Config/Rules.props). -->
+    <NuspecProperties>$(NuspecProperties);BannedApiAnalyzersDirectory=$(PkgMicrosoft_CodeAnalysis_BannedApiAnalyzers)</NuspecProperties>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
+    <!-- Shipped inside the SDK package, not as a dependency; the version is in Directory.Packages.props, where
+         Renovate raises it, and tools/ConfigFilesGenerator writes its rules' file from this reference. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" GeneratePathProperty="true"/>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- A C# file NuGet compiles into a project that references the SDK as a package; it fails that build on
+         purpose, so it is no source of this project (Build/Package/ANcpLua.NET.Sdk.props). -->
+    <Compile Remove="Build/Package/**"/>
   </ItemGroup>
 </Project>

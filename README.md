@@ -5,8 +5,8 @@
 # ANcpLua.NET.Sdk
 
 An additional MSBuild SDK for C# projects: build and restore defaults, the language conventions of
-the ANcpLua repositories, the shared rule set for the compiler, the .NET analyzers and Rider, and two
-build checks. Every project keeps `Microsoft.NET.Sdk`
+the ANcpLua repositories, the shared rule set for the compiler, the .NET analyzers and Rider with a list
+of banned APIs, and the build checks. Every project keeps `Microsoft.NET.Sdk`
 or `Microsoft.NET.Sdk.Web`; a repository names ANcpLua.NET.Sdk once, in its root
 `Directory.Build.props`. The SDK adds no package to a project and defines no version variables.
 
@@ -55,10 +55,9 @@ as it would without the SDK.
 | Set by the SDK | Value | Why |
 | --- | --- | --- |
 | `RestoreEnableAnalyzerAssets` | `true` | `project.assets.json` lists the analyzers each package brings |
-| `RestoreUseStaticGraphEvaluation` | `true` | restore evaluates projects without running their targets |
 | `RestoreSerializeGlobalProperties` | `true` | |
 | `Deterministic` | `true` | reproducible builds |
-| `ContinuousIntegrationBuild` | `true` on a build service (`CI`, `GITHUB_ACTIONS`, `TF_BUILD` and others) | |
+| `ContinuousIntegrationBuild` | `true` on a build service, below | |
 | `Features` | `strict` | compiler checks that are off by default, such as CS7023 |
 | `ReportAnalyzer` | `true` | analyzer timings in the binary log |
 | `LangVersion` | `latest` | also in `netstandard2.0` projects, which would otherwise compile as C# 7.3 |
@@ -69,13 +68,18 @@ as it would without the SDK.
 | `AnalysisLevel`, `AnalysisMode` | `latest`, `None` | the rule set, below |
 
 Each property above the rule set's applies only while it is empty, so a project or the rest of
-`Directory.Build.props` can set its own value.
+`Directory.Build.props` can set its own value. The rule set's four apply always; a project file comes
+after them and can still change them.
 
-A target that restores another project from inside a build (an `MSBuild` task that calls `Restore` with
-`MSBuildIsRestoring=true`, as nami does for generated test fixtures) inherits the static-graph restore.
-On 2026-12-11 such a nested restore wrote no `project.assets.json` inside a solution build, and the next
-step failed with NETSDK1004. Pass `RestoreUseStaticGraphEvaluation=false` in that call's `Properties`
-(nami `tests/GeneratedFixtures.targets`, commit 7d30ac9); the repository's own projects keep the default. The build stops with a `POLICY:` error
+A build counts as CI when one of these variables is set. `CI`, `GITHUB_ACTIONS`, `TF_BUILD`, `APPVEYOR`,
+`GITLAB_CI`, `TRAVIS`, `CIRCLECI`, `BUILDKITE` and `DRONE` count with any value but `0`, `false`, `no` and
+`off`, so `CI=1` counts. `JENKINS_URL`, `BITBUCKET_BUILD_NUMBER`, `CODEBUILD_BUILD_ID`, `TEAMCITY_VERSION`
+and `JB_SPACE_API_URL` count when set, and `BUILD_ID` with `BUILD_URL` or `PROJECT_ID`. A change of CI mode
+compiles again, so `GITHUB_ACTIONS=true dotnet build` after a local Debug build reports what CI reports.
+
+The SDK leaves `RestoreUseStaticGraphEvaluation` to NuGet's default since 6.1. 6.0 set it to `true`, which
+a solution's restore never sees, but a target that restores a generated project inside a build does, and
+that restore wrote no `project.assets.json` (NETSDK1004, nami's test fixtures, 2026-12-11). The build stops with a `POLICY:` error
 on a .NET SDK older than 11.0.100 and on a `Microsoft.NET.Test.Sdk` reference in a project with
 `UseMicrosoftTestingPlatform` set to `true`.
 
@@ -98,6 +102,13 @@ AwesomeAssertions.Analyzers, keeps the states its authors gave its rules. To dev
 the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set in the build and
 in Rider.
 
+RS0030 reports a call to a banned API: local and untestable time (`DateTime.Now`, `DateTime.UtcNow` and
+the `DateTimeOffset` pair, local file times), `StringComparison.InvariantCulture`, `Enum.TryParse` without
+`ignoreCase`, `new CultureInfo(string)`, `System.Tuple` and the `Newtonsoft` namespaces. Each line of
+`Config/BannedSymbols.txt` and `Config/BannedSymbols.NewtonsoftJson.txt` names the replacement. The package
+ships Microsoft.CodeAnalysis.BannedApiAnalyzers beside them, so no package reference is needed; a project that
+references that package itself keeps its version, and the SDK's copy steps aside.
+
 ## Moving to 6.0
 
 Until 5.1 the SDK lived two ways. Three repositories used it as their projects' SDK
@@ -112,7 +123,8 @@ Gone in 6.0: the packages `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test`; the 
 `PackageReference` or `GlobalPackageReference` to the SDK now fails the build with ANCPSDK004 instead
 of bringing the rule set);
 `Build/Common/Version.props` and its variables; every injected package (ANcpLua.Analyzers,
-Microsoft.CodeAnalysis.BannedApiAnalyzers with `BannedSymbols.txt`, Microsoft.Sbom.Targets,
+Microsoft.CodeAnalysis.BannedApiAnalyzers with `BannedSymbols.txt`, which 6.1 brings back inside the SDK,
+Microsoft.Sbom.Targets,
 AwesomeAssertions and its analyzers, xunit.v3.mtp-v2, the Microsoft.Testing.Extensions packages,
 GitHubActionsTestLogger, Microsoft.CodeAnalysis.CSharp for analyzer and generator projects); and the
 settings listed in step 4. The checks for PolySharp, FluentAssertions,
@@ -187,9 +199,8 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    and sets `<TestingPlatformCommandLineArguments>--report-xunit-trx</TestingPlatformCommandLineArguments>`
    where CI reads the TRX file. An analyzer or generator project references `Microsoft.CodeAnalysis.CSharp`
    with `PrivateAssets="all"` and sets `EnforceExtendedAnalyzerRules`. ANcpLua.Analyzers itself cannot
-   reference its own package; its projects build it. To keep the banned APIs, reference
-   `Microsoft.CodeAnalysis.BannedApiAnalyzers` and add the repository's own `BannedSymbols.txt` as an
-   `AdditionalFiles` item (5.1.28's list is in that package's `Config/BannedSymbols.txt`). The
+   reference its own package; its projects build it. The banned APIs come with the SDK again from 6.1
+   ("Moving to 6.1"). The
    ANcpLua.Analyzers rules AL1600 to AL1602 look for `Directory.Packages.props`, `Directory.Build.props`
    and `Version.props` among a project's `AdditionalFiles`, which 5.x added and 6.0 does not.
 6. **Check.** `dotnet msbuild <project> -getProperty:AnalysisMode` prints `None` for a project the SDK
@@ -206,6 +217,29 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    2026-12-11; 5.1.25 reported none). Those stay warnings in the rule set, so they fail CI and Release
    builds. Either fix the comments, or set `<GenerateDocumentationFile>false</GenerateDocumentationFile>`
    in `Directory.Build.props` after the `Sdk` element.
+
+## Moving to 6.1
+
+6.1 adds and takes away nothing a project has to declare; four things change what a build reports.
+
+1. **Banned APIs.** Every C# project gets RS0030 for the APIs in `Config/BannedSymbols.txt` and
+   `Config/BannedSymbols.NewtonsoftJson.txt`, a warning in a Debug build and an error in CI and Release.
+   6.0.0 to 6.0.x had no list; 5.x gave it to its project-SDK consumers only. Replace each call with what
+   the message names (`TimeProvider.System.GetUtcNow()` or an injected `TimeProvider` for the clock). A
+   repository that copied 5.1.28's `BannedSymbols.txt` after 6.0, as Paperless and ErrorOrX did, removes
+   its copy: each line the SDK's list also has is reported as RS0031 (duplicate), 42 in ErrorOrX and 51 in
+   Paperless on 2026-12-11. The SDK's list is 5.1.28's without the six `Math.Round` and `MathF.Round` lines
+   (ANcpLua.Analyzers dropped that check as AL1314 in 3.3.0, because the rounding mode is the calculation's
+   decision). The `Microsoft.CodeAnalysis.BannedApiAnalyzers` reference can go too; kept, it wins over the
+   SDK's copy of the analyzer.
+2. **CI detection.** A flag counts with any value but `0`, `false`, `no` and `off`, so `CI=1` and
+   Woodpecker's `CI=woodpecker` are CI now, with warnings as errors, and `BUILDKITE`, `DRONE`, `JENKINS_URL`,
+   `BITBUCKET_BUILD_NUMBER` and `CODEBUILD_BUILD_ID` count alone. A test that expects a build without CI
+   clears all of these variables, not only `CI`.
+3. **No static-graph restore.** A target that restores a generated project no longer needs
+   `RestoreUseStaticGraphEvaluation=false` in its `Properties` (nami `tests/GeneratedFixtures.targets`).
+4. **A package reference with `ExcludeAssets`** fails too: the package's content file stops the compiler
+   with CS1029, whose message is ANCPSDK004's.
 
 ## Related
 

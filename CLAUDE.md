@@ -9,9 +9,9 @@ This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11
 `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web` in every project and names this SDK once, with
 `<Sdk Name="ANcpLua.NET.Sdk" />` in its root `Directory.Build.props`, the version pinned under
 `msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults and the
-language conventions 6.0 introduces for every consumer, imports the shared rule set and runs its build
-checks. It adds no package and defines no version variables. The
-"code" is mostly `.props`/`.editorconfig`.
+language conventions 6.0 introduces for every consumer, imports the shared rule set (with the banned-API
+list and the analyzer that reads it, shipped inside the package since 6.1) and runs its build checks. It adds
+no `PackageReference` and defines no version variables. The "code" is mostly `.props`/`.editorconfig`.
 
 ## Framework conventions
 
@@ -32,7 +32,12 @@ This file documents conventions specific to *this* repo only.
 package mode ended too: `build/` and `buildTransitive/ANcpLua.NET.Sdk.props`
 (`src/Build/Package/ANcpLua.NET.Sdk.props`) now fail the build with ANCPSDK004, because a reference
 would otherwise build without the rule set and without a word, and Renovate merges ANcpLua.* majors on
-green CI (ANcpLua.Roslyn.Utilities pins the SDK under a Renovate comment).
+green CI (ANcpLua.Roslyn.Utilities pins the SDK under a Renovate comment). A reference with
+`ExcludeAssets="build;buildTransitive"` skips those files and built clean on 6.0.x (debunk D4.5,
+2026-12-11), so the package also carries `contentFiles/cs/any/ANcpLua.NET.Sdk.NoPackage.cs`, whose `#error`
+(CS1029) names ANCPSDK004. Only a reference that also excludes `contentFiles` gets past both, and NuGet then
+adds nothing of the package to the project: there is nothing left for the package to run, so that case
+stays open by construction.
 `README.md` ("Moving to 6.0") lists what a consumer changes.
 
 ## How this repo builds itself (important)
@@ -104,32 +109,60 @@ reaches every project under that `Directory.Build.props`, also one that is not C
 
 ## Core defaults
 
-Set in `src/Build/Common/Common.props`, each with `Condition="'$(X)' == ''"`, so a project that sets the
-property keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`). The first
-seven are build and restore defaults; the rest are language conventions that 6.0 introduces as one
-default for every consumer, on the coordinator's call of 2026-12-11, so no repository restates them.
-They were not uniform before: the project-SDK consumers had them from 5.x, while none of nami, dotcov,
-ancplua-fprog, ancplua-task-engine and csharp15 set `GenerateDocumentationFile`, and csharp15 and
-ancplua-fprog's root set no `TreatWarningsAsErrors`; for those the conventions are new.
+`src/Build/Common/Common.props` sets eleven properties, each with `Condition="'$(X)' == ''"`, so a project
+that sets one keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`): five build and
+restore defaults, four language conventions, and the two warnings-as-errors properties, which it sets only in
+CI and Release. It also sets `ContinuousIntegrationBuild`, likewise only while empty, from the environment. The
+language conventions are what 6.0 introduces as one default for every consumer, on the coordinator's call of
+2026-12-11, so no repository restates them. They were not uniform before: the project-SDK consumers had them
+from 5.x, while none of nami, dotcov, ancplua-fprog, ancplua-task-engine and csharp15 set
+`GenerateDocumentationFile`, and csharp15 and ancplua-fprog's root set no `TreatWarningsAsErrors`; for those
+the conventions are new.
 
 | Property | Value | Notes |
 |----------|-------|-------|
 | `RestoreEnableAnalyzerAssets` | `true` | `project.assets.json` lists each package's analyzers (5.1.25) |
-| `RestoreUseStaticGraphEvaluation` | `true` | |
 | `RestoreSerializeGlobalProperties` | `true` | |
 | `Deterministic` | `true` | reproducible builds |
-| `ContinuousIntegrationBuild` | `true` | when a build service's variable is set (`CI`, `GITHUB_ACTIONS`, `TF_BUILD` and others) |
 | `Features` | `strict` | compiler checks that are off by default (CS7023) |
 | `ReportAnalyzer` | `true` | |
 | `LangVersion` | `latest` | also for `netstandard2.0` analyzers and generators, which would get C# 7.3 |
 | `Nullable`, `ImplicitUsings` | `enable` | |
 | `GenerateDocumentationFile` | `true` | the rule set turns CS1591, CS1573 and CS1712 off with keys, not a `NoWarn`; CS1570, CS1572 and the other XML-comment checks stay warnings |
 | `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` | when `ContinuousIntegrationBuild` is `true` or `-c Release` is passed |
+| `ContinuousIntegrationBuild` | `true` | on a build service, by the rules below |
 
-`src/Config/Rules.props` sets `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` (both `true`),
-`AnalysisLevel` `latest` and `AnalysisMode` `None`. What differs between repositories stays in them:
-`TargetFramework`, packages, global usings, `AllowUnsafeBlocks`, `RollForward`, `PackAsTool`, package
-metadata, container settings.
+`RestoreUseStaticGraphEvaluation` is no default since 6.1 (5.x and 6.0 set `true`). A solution's restore
+never saw it, because the solution's metaproject does not import `Directory.Build.props` (`dotnet restore
+nami.slnx` ran `RestoreTask`, not the static-graph `RestoreTaskEx`, 2026-12-11). It reached only a restore
+that starts at a project, such as a target that restores a generated project inside a build, and there the
+restore wrote no `project.assets.json`: NETSDK1004 in nami's fixtures (nami needed a shim, 7d30ac9) and in
+`SdkTests.Build_WhenATargetRestoresAGeneratedProjectInASolutionBuild_TheGeneratedProjectBuilds`.
+
+**CI detection.** 15 conditions over 17 variables (`SdkTests.CiDetection_FollowsWhatTheBuildServiceSets`
+has a case for each). A flag counts when it is set to anything but `0` or a word MSBuild reads as false
+(`false`, `no`, `off`): `CI`, `GITHUB_ACTIONS`, `TF_BUILD`, `APPVEYOR`, `GITLAB_CI`, `TRAVIS`, `CIRCLECI`,
+`BUILDKITE`, `DRONE`; so `CI=1` and Woodpecker's `CI=woodpecker` count. A variable that names a build counts
+when it is set: `JENKINS_URL`, `BITBUCKET_BUILD_NUMBER`, `CODEBUILD_BUILD_ID`, `TEAMCITY_VERSION`,
+`JB_SPACE_API_URL`; `BUILD_ID` counts with `BUILD_URL` (Jenkins) or `PROJECT_ID` (Google Cloud Build). Until
+6.0.x each flag had to equal `true` (the .NET CLI's telemetry list), which missed Woodpecker's `CI=woodpecker`,
+the `CI=1` of scripts and agents, and one service variable set alone, as a local run that imitates a service
+sets it (debunk D4.3, 2026-12-11). On the services themselves `CI=true` comes along (Drone, Bitbucket
+Pipelines and AppVeyor document it, read 2026-12-11) and CodeBuild sets `AWS_REGION`, so 6.0.x saw those.
+
+**A change of CI mode compiles again.** MSBuild skips `CoreCompile` when the hash in
+`obj/*.CoreCompileInputs.cache` is unchanged, and that hash leaves out the properties that make a warning an
+error. Common.props adds `ContinuousIntegrationBuild`, `TreatWarningsAsErrors`, `WarningsAsErrors`,
+`WarningsNotAsErrors` and `NoWarn` to it (`CoreCompileCache` items), so `GITHUB_ACTIONS=true dotnet build`
+after a Debug build fails as a clean build does; on 6.0.x it ended with exit 0 and no output (debunk D4.4,
+`SdkTests.Build_InCiAfterALocalDebugBuild_CompilesAgainAndFailsOnTheWarning`).
+
+`src/Config/Rules.props` sets four properties without a condition: `EnableNETAnalyzers`,
+`EnforceCodeStyleInBuild` (both `true`), `AnalysisLevel` `latest` and `AnalysisMode` `None`. A project file or
+the rest of `Directory.Build.props` comes later and can still change them; an environment variable cannot.
+It also adds the rule set's files, the banned-API lists and the analyzer that reads them ("Shared rule set"
+below). What differs between repositories stays in them: `TargetFramework`, packages, global usings,
+`AllowUnsafeBlocks`, `RollForward`, `PackAsTool`, package metadata, container settings.
 
 `src/Build/Enforcement/Enforcement.props` fails the build of a `.csproj` that names the SDK as its
 project SDK (ANCPSDK003, an initial target, so it comes before MSBuild reports the missing
@@ -156,6 +189,16 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   each line equalled the package's default (checked 2026-12-11), so 6.0 dropped those files.
 - After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
   the command) and decide what `RuleSetTests` then names.
+- The banned APIs (RS0030): `src/Config/BannedSymbols.txt` and `BannedSymbols.NewtonsoftJson.txt`, added to
+  every C# project as `AdditionalFiles`. The package ships Microsoft.CodeAnalysis.BannedApiAnalyzers in
+  `tools/BannedApiAnalyzers/` (NU5100 refuses assemblies under `Config/`; `tools/` is a folder NuGet adds to no
+  project), as Microsoft.NET.Sdk ships the .NET analyzers, so its version stays out of a consumer's restore.
+  `src/ANcpLua.NET.Sdk.csproj` references the package to pack its files, Renovate raises it in
+  `Directory.Packages.props`, and the generator writes its rules' file. A project that references the package
+  itself keeps its own copy, and the shipped one leaves (`_ANcpLuaPreferPackageBannedApiAnalyzers`), since two
+  copies report every ban twice. 6.0.0 to 6.0.x shipped no list (debunk D4.7, 2026-12-11); 5.x gave it to its
+  project-SDK consumers only. 6.1 left out the six `Math.Round`/`MathF.Round` bans: ANcpLua.Analyzers removed
+  the same check (AL1314) in 3.3.0, because the rounding mode is the calculation's decision.
 
 ## First-party library references
 
@@ -168,7 +211,8 @@ SDK release therefore asks nothing of Roslyn.Utilities or Analyzers, and theirs 
 ## Versions
 
 The repository's own projects (the generator, the tests) take their versions from literal
-`PackageVersion` items in `Directory.Packages.props`, which Renovate's NuGet manager raises; the
+`PackageVersion` items in `Directory.Packages.props`, which Renovate's NuGet manager raises; one of them,
+Microsoft.CodeAnalysis.BannedApiAnalyzers, is packed into the SDK, so raising it publishes; the
 Roslyn packages there move with `global.json`'s SDK band. The templates pin their packages in
 `templates/*/Directory.Packages.props`. `renovate.json` keeps Renovate off `ANcpLua.NET.Sdk` itself.
 Verify a version before writing it: `https://api.nuget.org/v3-flatcontainer/<lowercased-id>/index.json`.
@@ -185,7 +229,7 @@ src/
     Package/       # ANcpLua.NET.Sdk.props: packed as build/ and buildTransitive/, fails a package reference
   Config/          # Rules.props (the shared rule set's entry), Rider.editorconfig, Global.editorconfig,
                    #   Compiler.editorconfig and Analyzer.*.editorconfig (GENERATED — see tools/),
-                   #   CodingStyle / NamingConvention
+                   #   CodingStyle / NamingConvention, BannedSymbols[.NewtonsoftJson].txt, the analyzer's license
 tests/ANcpLua.Sdk.Tests/   # SDK behavior tests (pack SDK → build consumer projects → assert)
 tools/             # ConfigFilesGenerator (standalone exe, net11.0, not packed)
 templates/         # ancplua-app / ancplua-lib / ancplua-web (dotnet new sources)
