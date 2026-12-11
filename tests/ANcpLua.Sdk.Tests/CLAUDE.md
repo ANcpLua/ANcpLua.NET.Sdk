@@ -1,6 +1,6 @@
 # CLAUDE.md - ANcpLua.Sdk.Tests
 
-Full SDK behavior test suite validating all SDK features end-to-end.
+SDK behavior tests: pack the SDK, build throwaway consumers against it, assert on the result.
 
 ## Commands
 
@@ -9,15 +9,17 @@ Full SDK behavior test suite validating all SDK features end-to-end.
 dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
 
 # Run with filter (xUnit v3 MTP syntax)
-dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --filter-method "*BannedApi*"
+dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --filter-method "*EsProj*"
 
 # Run specific test class
-dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --filter-class "*Sdk110RootTests"
+dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --filter-class "*RuleSetTests"
 ```
 
 ## Test Architecture
 
-Tests use `SdkProjectBuilder` to create isolated .NET projects and validate SDK behavior:
+`SdkProjectBuilder` writes a consumer in the 6.0 shape: `global.json` with the packed version under
+`msbuild-sdks`, a `Directory.Build.props` with `<Sdk Name="ANcpLua.NET.Sdk" />`, and a project on
+`Microsoft.NET.Sdk` with `ImplicitUsings` and `Nullable` on:
 
 ```csharp
 await using var project = SdkProjectBuilder.Create(fixture);
@@ -28,39 +30,20 @@ var result = await project
 result.ShouldSucceed();
 ```
 
+`WithProjectSdk(ProjectSdk.Web)` puts the project on `Microsoft.NET.Sdk.Web`; `AddJavaScriptProject`
+adds an `.esproj` under the same `Directory.Build.props`; `WithoutSdkElement` builds the same tree
+without the SDK, as a baseline; `RunDotnetAsync` runs any `dotnet` command (restore, `msbuild
+-getProperty`) in the tree.
+
 ## Test Classes
 
-| Class                            | Purpose                                                           |
-|----------------------------------|-------------------------------------------------------------------|
-| `Sdk110RootTests` / `Sdk110InnerTests` / `Sdk110DirectoryBuildPropsTests` | Core SDK features per import style |
-| `BannedApiTests`                 | BannedApiAnalyzers enforcement                                    |
-| `RuleSetTests`                   | The shared rule set: every Rider inspection decided, a fix or a reason on every rule, each key once, and the set reaching a project with and without the SDK (`docs/specs/shared-rule-set.md`) |
-| `MtpDetectionTests`              | Microsoft Testing Platform auto-detection                         |
-| `SourceGeneratorDefaultsTests`   | Auto-pin Microsoft.CodeAnalysis.CSharp for generators             |
-
-## Key Test Patterns
-
-### SdkImportStyle Variants
-
-Tests run with 3 SDK import styles to ensure all work correctly:
-
-- `ProjectElement`: `<Project Sdk="ANcpLua.NET.Sdk">`
-- `SdkElement`: `<Sdk Name="ANcpLua.NET.Sdk" />`
-- `SdkElementDirectoryBuildProps`: SDK in Directory.Build.props
-
-### PATH of a pack
-
-`PackAsync` runs `dotnet pack` with a PATH that holds the dotnet root alone. In CI mode a pack runs the
-SBOM step, and its component detection starts `ant -version`, `mvn --version`, `pip --version` and
-`python -m pip --version` from PATH on every scan, whatever the project contains; the task has no
-parameter that limits the detectors (Microsoft.Sbom.Targets 4.1.5 and 4.1.13, measured 2026-12-09). On a
-Mac where `ant` was another vendor's quarantined CLI, each pack raised a Gatekeeper dialog and the suite
-waited for a click. A pack that needs a tool from the machine (`ant`, for one, in
-`PackEnvironmentTests`) passes its own `PATH` in `environmentVariables`. `PackEnvironmentTests` fails
-once the scan stops starting `ant`; check the other three tools then and remove the PATH override in
-`SdkProjectBuilder`.
+| Class            | Purpose |
+|------------------|---------|
+| `SdkTests`       | The defaults, a project's own value, CI detection, analyzer assets, an `.esproj` next to a C# project, the VSTest check, and code-style behaviour in Debug and Release |
+| `RuleSetTests`   | The shared rule set: every Rider inspection decided, a fix or a reason on every rule, each key once, and the set reaching projects on `Microsoft.NET.Sdk` and `.Web` (`docs/specs/shared-rule-set.md`) |
+| `TemplatesTests` | The templates package: its files, the stamped versions, and a scaffolded solution that builds against the packed SDK |
 
 ### Fixture Pattern
 
-`PackageFixture` provides shared SDK packages — built once at test run start,
-shared across all tests.
+`PackageFixture` packs every `src/*.csproj` once per run (in CI it copies the packages the pack job
+built, from `NUGET_DIRECTORY`); all tests share them.

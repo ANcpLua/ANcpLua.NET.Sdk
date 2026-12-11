@@ -8,8 +8,6 @@ namespace ANcpLua.Sdk.Tests.Infrastructure;
 public sealed class PackageFixture : IAsyncLifetime
 {
     public const string SdkName = "ANcpLua.NET.Sdk";
-    public const string SdkWebName = "ANcpLua.NET.Sdk.Web";
-    public const string SdkTestName = "ANcpLua.NET.Sdk.Test";
 
     private readonly TemporaryDirectory _packageDirectory = TemporaryDirectory.Create();
 

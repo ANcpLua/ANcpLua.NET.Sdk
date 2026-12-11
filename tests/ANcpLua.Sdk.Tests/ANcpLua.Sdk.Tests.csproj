@@ -29,9 +29,4 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest"/>
   </ItemGroup>
 
-  <!-- How the config generator reads an analyzer package's rule states, for PackageRuleStatesTests. -->
-  <ItemGroup>
-    <Compile Include="../../tools/ConfigFilesGenerator/PackageRuleStates.cs" Link="Generator/PackageRuleStates.cs"/>
-  </ItemGroup>
-
 </Project>

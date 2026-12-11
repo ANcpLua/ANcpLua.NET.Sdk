@@ -1,381 +1,215 @@
-using System.IO.Compression;
 using System.Text.Json;
-using System.Xml.Linq;
-using Meziantou.Framework;
-using NuGet.Packaging;
-using NuGet.Packaging.Licenses;
-using static ANcpLua.Sdk.Tests.Infrastructure.PackageFixture;
 
 namespace ANcpLua.Sdk.Tests;
 
-public sealed class Sdk110RootTests(PackageFixture fixture)
-    : SdkTests(fixture, NetSdkVersion.Net110, SdkImportStyle.ProjectElement);
-
-public sealed class Sdk110InnerTests(PackageFixture fixture)
-    : SdkTests(fixture, NetSdkVersion.Net110, SdkImportStyle.SdkElement);
-
-public sealed class Sdk110DirectoryBuildPropsTests(PackageFixture fixture)
-    : SdkTests(fixture, NetSdkVersion.Net110, SdkImportStyle.SdkElementDirectoryBuildProps);
-
-public abstract class SdkTests(
-    PackageFixture fixture,
-    NetSdkVersion dotnetSdkVersion,
-    SdkImportStyle sdkImportStyle) : SdkTestBase(fixture)
+/// <summary>
+///     What ANcpLua.NET.Sdk 6 does in a consumer: a project on Microsoft.NET.Sdk under a Directory.Build.props
+///     with <c>&lt;Sdk Name="ANcpLua.NET.Sdk" /&gt;</c>, the version pinned in global.json.
+/// </summary>
+public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 {
-    private static readonly string[] s_recordedProperties =
+    // The defaults of Build/Common/Common.props and the properties of Config/Rules.props.
+    private static readonly string[] s_defaults =
     [
-        "LangVersion",
-        "PublishRepositoryUrl",
-        "DebugType",
-        "EmbedAllSources",
-        "EnableNETAnalyzers",
-        "AnalysisLevel",
-        "AnalysisMode",
-        "EnforceCodeStyleInBuild",
-        "EnablePackageValidation",
         "RestoreEnableAnalyzerAssets",
-        "RollForward",
-        "GenerateSBOM",
-        "_IsGitHubActions"
+        "RestoreUseStaticGraphEvaluation",
+        "RestoreSerializeGlobalProperties",
+        "Deterministic",
+        "Features",
+        "ReportAnalyzer",
+        "ContinuousIntegrationBuild",
+        "EnableNETAnalyzers",
+        "EnforceCodeStyleInBuild",
+        "AnalysisLevel",
+        "AnalysisMode"
     ];
 
-    private SdkProjectBuilder CreateProject(string? sdkName = null) =>
-        CreateProject(sdkImportStyle, sdkName ?? SdkName, dotnetSdkVersion, s_recordedProperties);
+    // An analyzer package the SDK does not add: its analyzers reach project.assets.json only with
+    // RestoreEnableAnalyzerAssets.
+    private const string AnalyzerPackage = "ANcpLua.Analyzers";
+    private const string AnalyzerPackageVersion = "3.2.0";
 
     [Fact]
-    public void Validate_WhenPackageReferencesInPropsAndTargets_HasVersionOrVersionOverride()
+    public async Task Build_SetsTheBuildAndRestoreDefaultsAndTheRuleSetProperties()
     {
-        var root = RepositoryRoot.Locate()["src"];
-        var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories).Select(FullPath.FromPath);
-        foreach (var file in files)
-            if (file.Extension is ".props" or ".targets")
-            {
-                var nodes = XDocument.Load(file).Descendants("PackageReference")
-                    .Where(static n => n.Attribute("Update") == null)
-                    .Where(static n => n.Parent?.Name.LocalName != "ItemDefinitionGroup")
-                    .Where(static n => !IsCpmItemGroup(n.Parent));
-                foreach (var node in nodes)
-                    if (node.Attribute("Version") is null && node.Attribute("VersionOverride") is null)
-                        Assert.Fail("Missing Version or VersionOverride attribute on " + node);
-            }
-
-        static bool IsCpmItemGroup(XElement? parent)
-        {
-            if (parent?.Name.LocalName != "ItemGroup")
-                return false;
-            return parent.Attribute("Condition")?.Value
-                .Contains("ManagePackageVersionsCentrally", StringComparison.Ordinal) == true;
-        }
-    }
-
-    [Fact]
-    public async Task Build_WhenProjectCreatedWithSdk_SetsDefaultProperties()
-    {
-        await using var project = CreateProject();
+        await using var project = CreateProject(s_defaults);
 
         var result = await project
             .WithOutputType(Val.Library)
-            .AddSource("sample.cs", """
-                namespace TestProject;
-
-                /// <summary>Sample class for SDK validation.</summary>
-                public class Sample { }
-                """)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync();
 
-        result.ShouldHaveRecordedProperty("LangVersion", "latest");
-        result.ShouldHaveRecordedProperty("PublishRepositoryUrl", "true");
-        result.ShouldHaveRecordedProperty("DebugType", "portable");
-        result.ShouldHaveRecordedProperty("EmbedAllSources", "true");
+        result.ShouldSucceed();
+        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
+        result.ShouldHaveRecordedProperty("RestoreUseStaticGraphEvaluation", "true");
+        result.ShouldHaveRecordedProperty("RestoreSerializeGlobalProperties", "true");
+        result.ShouldHaveRecordedProperty("Deterministic", "true");
+        result.ShouldHaveRecordedProperty("Features", "strict");
+        result.ShouldHaveRecordedProperty("ReportAnalyzer", "true");
+        result.ShouldHaveRecordedProperty("ContinuousIntegrationBuild", null);
         result.ShouldHaveRecordedProperty("EnableNETAnalyzers", "true");
+        result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("AnalysisLevel", "latest");
         result.ShouldHaveRecordedProperty("AnalysisMode", "None");
-        result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
-        result.ShouldHaveRecordedProperty("EnablePackageValidation", "true");
-        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
-        result.ShouldHaveRecordedProperty("RollForward", "LatestMajor");
     }
 
     [Fact]
-    public async Task Build_WhenProjectIsTestSdk_DoesNotSetRollForward()
+    public async Task Build_WhenTheProjectSetsADefault_KeepsItsOwnValue()
     {
-        await using var project = CreateProject(SdkTestName);
-
-        var result = await project.BuildAsync();
-
-        result.ShouldHaveRecordedProperty("RollForward", null);
-    }
-
-    [Fact]
-    public async Task Build_WhenLangVersionIsPreview_UsesPreviewVersion()
-    {
-        await using var project = CreateProject();
+        await using var project = CreateProject(s_defaults);
 
         var result = await project
-            .WithLangVersion("preview")
-            .AddSource("sample.cs", "Console.WriteLine();")
-            .BuildAsync();
+            .WithOutputType(Val.Library)
+            .WithProperty("RestoreEnableAnalyzerAssets", "false")
+            .WithProperty("Deterministic", "false")
+            .WithProperty("ReportAnalyzer", "false")
+            .WithProperty("ContinuousIntegrationBuild", "false")
+            .WithPackage(AnalyzerPackage, AnalyzerPackageVersion)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
+            .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
 
-        result.ShouldHaveRecordedProperty("LangVersion", "preview");
+        result.ShouldSucceed();
+        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "false");
+        result.ShouldHaveRecordedProperty("Deterministic", "false");
+        result.ShouldHaveRecordedProperty("ReportAnalyzer", "false");
+        result.ShouldHaveRecordedProperty("ContinuousIntegrationBuild", "false");
+        // The defaults it does not set stay.
+        result.ShouldHaveRecordedProperty("RestoreUseStaticGraphEvaluation", "true");
+
+        using var assets = await ReadAssetsAsync(project);
+        var restore = assets.RootElement.GetProperty("project").GetProperty("restore");
+        Assert.False(restore.TryGetProperty("restoreEnableAnalyzerAssets", out var enabled) && enabled.GetBoolean());
+        Assert.False(AnalyzerEntry(assets).TryGetProperty("analyzers", out _));
     }
 
     [Fact]
-    public async Task Pack_WhenContinuousIntegrationBuildIsTrue_GeneratesSbom()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithProperty("ContinuousIntegrationBuild", "true")
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .PackAsync();
-
-        result.ShouldHaveRecordedProperty("GenerateSBOM", "true");
-
-        var nupkg = NuGetPackage.FindSingle(project.RootFolder);
-        await using var archive = await ZipFile.OpenReadAsync(nupkg, TestContext.Current.CancellationToken);
-        Assert.Contains(archive.Entries,
-            static e => e.FullName.EndsWith("manifest.spdx.json", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public async Task Pack_WhenContinuousIntegrationBuildIsNotSet_DoesNotGenerateSbom()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .PackAsync();
-
-        Assert.False(
-            result.OutputContains("SbomFilePath=") || result.OutputContains("manifest.spdx.json"),
-            result.Output);
-    }
-
-    [Fact]
-    public async Task Build_WhenRollForwardIsMinor_UsesMinorVersion()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithProperty("RollForward", "Minor")
-            .AddSource("sample.cs", "Console.WriteLine();")
-            .BuildAsync();
-
-        result.ShouldHaveRecordedProperty("RollForward", "Minor");
-    }
-
-    [Fact]
-    public async Task Build_WhenOutputTypeIsLibrary_SetsRollForwardLatestMajor()
+    public async Task Build_RecordsTheAnalyzersOfAPackageInProjectAssetsJson()
     {
         await using var project = CreateProject();
 
         var result = await project
             .WithOutputType(Val.Library)
+            .WithPackage(AnalyzerPackage, AnalyzerPackageVersion)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync();
 
-        result.ShouldHaveRecordedProperty("RollForward", "LatestMajor");
+        result.ShouldSucceed();
+
+        using var assets = await ReadAssetsAsync(project);
+        var restore = assets.RootElement.GetProperty("project").GetProperty("restore");
+        Assert.True(restore.TryGetProperty("restoreEnableAnalyzerAssets", out var enabled) && enabled.GetBoolean());
+        Assert.True(AnalyzerEntry(assets).TryGetProperty("analyzers", out var analyzers));
+        Assert.Contains(
+            analyzers.EnumerateObject().Select(static asset => asset.Name),
+            static path => path.StartsWith("analyzers/dotnet/", StringComparison.Ordinal)
+                           && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public async Task Build_WhenCodeContainsUnsafeBlock_Succeeds()
+    public async Task Build_OnGitHubActions_IsAContinuousIntegrationBuild()
     {
-        await using var project = CreateProject();
+        await using var project = CreateProject("ContinuousIntegrationBuild");
 
         var result = await project
-            .AddSource("sample.cs", """
-                unsafe
-                {
-                    int* p = null;
-                }
-                """)
-            .BuildAsync();
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
+            .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
 
-        Assert.Equal(0, result.ExitCode);
+        result.ShouldSucceed().ShouldHaveRecordedProperty("ContinuousIntegrationBuild", "true");
     }
 
     [Fact]
-    public async Task Build_WhenCodeUsesStaticTypeWithIs_ReportsCS7023()
+    public async Task Build_WithFeaturesStrict_ReportsCS7023()
     {
         await using var project = CreateProject();
 
         var result = await project
             .AddSource("sample.cs", """
                 var o = new object();
-                if (o is Math) // Error CS7023 The second operand of an 'is' or 'as' operator may not be static type 'Math'
+                if (o is Math) // CS7023: the second operand of an 'is' or 'as' operator may not be static type 'Math'
                 {
                 }
                 """)
             .BuildAsync();
 
-        Assert.True(result.HasWarning("CS7023"));
+        Assert.True(result.HasWarning("CS7023"), result.Output);
+    }
+
+    /// <summary>
+    ///     The Sdk element reaches a JavaScript project under the same Directory.Build.props, which takes no C#
+    ///     setting: nami's nami.mcp.esproj failed its restore with NU1012 when one reached it (2026-12-10).
+    /// </summary>
+    [Fact]
+    public async Task EsProj_UnderTheSameDirectoryBuildProps_GetsNoCSharpSettingAndRestores()
+    {
+        await using var project = CreateProject("RestoreEnableAnalyzerAssets", "AnalysisMode");
+        project.AddJavaScriptProject("web/web.esproj");
+
+        var csharp = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
+            .BuildAsync();
+        csharp.ShouldSucceed()
+            .ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true")
+            .ShouldHaveRecordedProperty("AnalysisMode", "None");
+
+        var restore = await project.RunDotnetAsync("restore", "web/web.esproj");
+        Assert.True(restore.ExitCode is 0, restore.Output);
+        Assert.DoesNotContain("NU1012", restore.Output, StringComparison.Ordinal);
+
+        // The SDK's files are imported, so the absence below is the guard's doing, not a missing import.
+        var preprocess = await project.RunDotnetAsync("msbuild", "web/web.esproj", "-preprocess:web/preprocessed.xml");
+        Assert.True(preprocess.ExitCode is 0, preprocess.Output);
+        var preprocessed = await File.ReadAllTextAsync(project.RootFolder / "web" / "preprocessed.xml", TestContext.Current.CancellationToken);
+        Assert.Contains("Build/Common/Common.props", preprocessed.Replace('\\', '/'), StringComparison.Ordinal);
+        Assert.Contains("Config/Rules.props", preprocessed.Replace('\\', '/'), StringComparison.Ordinal);
+
+        // Every property the SDK sets, and the rule set's files, have the value the .esproj has without the SDK.
+        var withSdk = await EvaluateJavaScriptProjectAsync(project);
+        var withoutSdk = await EvaluateJavaScriptProjectAsync(project.WithoutSdkElement());
+        Assert.Equal(withoutSdk, withSdk);
+        Assert.DoesNotContain("ANcpLua", withSdk, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<string> EvaluateJavaScriptProjectAsync(SdkProjectBuilder project)
+    {
+        string[] arguments =
+        [
+            "msbuild", "web/web.esproj", "-getItem:EditorConfigFiles",
+            .. s_defaults.Select(static property => "-getProperty:" + property)
+        ];
+        var evaluation = await project.RunDotnetAsync(arguments);
+        Assert.True(evaluation.ExitCode is 0, evaluation.Output);
+        return evaluation.Output[evaluation.Output.IndexOf('{', StringComparison.Ordinal)..].Trim();
     }
 
     [Fact]
-    public async Task Build_WhenCodeUsesDateTime_Now_ReportsRS0030()
+    public async Task Build_WhenAProjectOnMtpReferencesMicrosoftNetTestSdk_FailsWithThePolicy()
     {
         await using var project = CreateProject();
 
         var result = await project
-            .AddSource("sample.cs", "_ = System.DateTime.Now;")
+            .WithProperty("UseMicrosoftTestingPlatform", "true")
+            .WithPackage("Microsoft.NET.Test.Sdk", "18.13.0")
+            .AddSource("Program.cs", "System.Console.WriteLine();")
             .BuildAsync();
 
-        Assert.True(result.HasWarning("RS0030"));
-
-        var files = result.GetBinLogFiles();
-        Assert.Contains(files, static f => f.EndsWith("BannedSymbols.txt", StringComparison.OrdinalIgnoreCase));
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("POLICY: Microsoft.NET.Test.Sdk banned when UseMicrosoftTestingPlatform=true", result.Output, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Build_WhenCodeUsesNewtonsoftJson_ReportsRS0030()
+    public async Task Build_WhenAProjectWithoutMtpReferencesMicrosoftNetTestSdk_Succeeds()
     {
         await using var project = CreateProject();
 
         var result = await project
-            .WithPackage("Newtonsoft.Json", "13.0.4")
-            .AddSource("sample.cs", """_ = Newtonsoft.Json.JsonConvert.SerializeObject("test");""")
+            .WithOutputType(Val.Library)
+            .WithPackage("Microsoft.NET.Test.Sdk", "18.13.0")
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync();
 
-        Assert.True(result.HasWarning("RS0030"));
-    }
-
-    [Fact]
-    public async Task Build_WhenBannedNewtonsoftJsonSymbolsDisabled_DoesNotReportRS0030()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithProperty("BannedNewtonsoftJsonSymbols", "false")
-            .WithPackage("Newtonsoft.Json", "13.0.4")
-            .AddSource("sample.cs", """_ = Newtonsoft.Json.JsonConvert.SerializeObject("test");""")
-            .BuildAsync();
-
-        Assert.False(result.HasWarning("RS0030"));
-    }
-
-    [Fact]
-    public async Task Build_WhenEditorConfigFileExists_IncludedInBinlog()
-    {
-        await using var project = CreateProject();
-
-        var localFile = project.AddFile(".editorconfig", "");
-
-        var result = await project
-            .AddSource("sample.cs", "_ = System.DateTime.Now;")
-            .BuildAsync();
-
-        var files = result.GetBinLogFiles();
-        Assert.Contains(files, static f => f.EndsWith(".editorconfig", StringComparison.Ordinal));
-
-        // macOS resolves the /var symlink behind the temp folder, so the binlog records the
-        // /private-prefixed realpath. Compare as FullPath so the platform's path comparer
-        // decides, not an ordinal string compare (MFFP0015).
-        FullPath[] expected = OperatingSystem.IsMacOS()
-            ? [localFile, FullPath.FromPath("/private" + localFile)]
-            : [localFile];
-        Assert.Contains(files, f => expected.Contains(FullPath.FromPath(f)));
-    }
-
-    [Fact]
-    public async Task Build_WhenRunOnGitHubActionsWithBannedSymbols_TreatsWarningAsError()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .AddSource("sample.cs", "_ = System.DateTime.Now;")
-            .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
-
-        Assert.True(result.HasError("RS0030"));
-    }
-
-    // 'count' breaks the naming style for private fields, which the shared rule set no longer reports
-    // (docs/specs/shared-rule-set.md: a naming fix is a rename). 'Unused' is IDE0051, which it reports.
-    private const string UnusedMemberAndLowerCaseField = """
-        _ = "";
-
-        sealed class Sample(int a)
-        {
-            private readonly int count = a;
-
-            public int A() => count;
-
-            private static int Unused() => 1;
-        }
-        """;
-
-    [Fact]
-    public async Task Build_WhenTreatWarningsAsErrorsIsFalse_ReportsIDEWarning()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithProperty("TreatWarningsAsErrors", "false")
-            .AddSource("sample.cs", UnusedMemberAndLowerCaseField)
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.True(result.HasWarning("IDE0051"));
-    }
-
-    [Fact]
-    public async Task Build_WhenRuleOfTheSetIsBroken_ReportsErrorInRelease()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .AddSource("sample.cs", UnusedMemberAndLowerCaseField)
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.True(result.HasError("IDE0051"));
-    }
-
-    [Fact]
-    public async Task Build_WhenNamingConventionIsInvalid_DoesNotReportIDE1006()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithProperty("TreatWarningsAsErrors", "false")
-            .AddSource("sample.cs", UnusedMemberAndLowerCaseField)
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.False(result.HasError("IDE1006"));
-        Assert.False(result.HasWarning("IDE1006"));
-    }
-
-    [Fact]
-    public async Task Build_WhenCodeIsValidExpression_ProducesNoWarnings()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .AddSource("Program.cs", """
-                A();
-
-                static void A()
-                {
-                    System.Console.WriteLine();
-                }
-                """)
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.False(result.HasWarning());
-        Assert.False(result.HasError());
-    }
-
-    [Fact]
-    public async Task Build_WhenExpressionValueIsNeverUsed_DoesNotReportWarning()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .AddSource("Program.cs", """
-                var sb = new System.Text.StringBuilder();
-                sb.AppendLine();
-
-                """)
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.False(result.HasWarning());
-        Assert.False(result.HasError());
+        result.ShouldSucceed();
     }
 
     [Fact]
@@ -417,7 +251,7 @@ public abstract class SdkTests(
     }
 
     [Fact]
-    public async Task Build_WhenRunInReleaseWithLocalEditorConfig_OverridesGlobalConfig()
+    public async Task Build_WhenLocalEditorConfigRaisesARule_OverridesTheRuleSet()
     {
         await using var project = CreateProject();
 
@@ -450,64 +284,40 @@ public abstract class SdkTests(
     }
 
     [Fact]
-    public async Task Build_WhenRunOnGitHubActionsWithVulnerablePackage_ReportsNU1903AsError()
+    public async Task Build_WhenCodeIsValidExpression_ProducesNoWarnings()
     {
         await using var project = CreateProject();
 
         var result = await project
-            .WithPackage("System.Net.Http", "4.3.3")
-            .AddSource("Program.cs", "System.Console.WriteLine();")
-            .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
+            .AddSource("Program.cs", """
+                A();
 
-        Assert.True(result.OutputContains("error NU1903"));
-        Assert.Equal(1, result.ExitCode);
-    }
-
-    [Fact]
-    public async Task Build_WhenVulnerablePackageIsPresent_ReportsNU1903AsWarning()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithPackage("System.Net.Http", "4.3.3")
-            .AddSource("Program.cs", "System.Console.WriteLine();")
-            .BuildAsync();
-
-        Assert.True(result.OutputContains("warning NU1903"));
-        Assert.True(result.OutputDoesNotContain("error NU1903"));
-        Assert.Equal(0, result.ExitCode);
-    }
-
-    [Fact]
-    public async Task Build_WhenRunInReleaseWithCustomWarning_TreatsAsError()
-    {
-        await using var project = CreateProject();
-
-        var customTarget = new XElement("Target", new XAttribute("Name", "Custom"), new XAttribute("BeforeTargets", "Build"),
-            new XElement("Warning", new XAttribute("Text", "CustomWarning")));
-
-        var result = await project
-            .WithAdditionalProjectElement(customTarget)
-            .AddSource("Program.cs", "System.Console.WriteLine();")
+                static void A()
+                {
+                    System.Console.WriteLine();
+                }
+                """)
             .BuildAsync(["--configuration", "Release"]);
 
-        Assert.True(result.OutputContains("error : CustomWarning"));
+        Assert.False(result.HasWarning(), result.Output);
+        Assert.False(result.HasError(), result.Output);
     }
 
     [Fact]
-    public async Task Build_WhenRunInDebugWithCustomWarning_ReportsAsWarning()
+    public async Task Build_WhenExpressionValueIsNeverUsed_DoesNotReportWarning()
     {
         await using var project = CreateProject();
 
-        var customTarget = new XElement("Target", new XAttribute("Name", "Custom"), new XAttribute("BeforeTargets", "Build"),
-            new XElement("Warning", new XAttribute("Text", "CustomWarning")));
-
         var result = await project
-            .WithAdditionalProjectElement(customTarget)
-            .AddSource("Program.cs", "System.Console.WriteLine();")
-            .BuildAsync(["--configuration", "Debug"]);
+            .AddSource("Program.cs", """
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine();
 
-        Assert.True(result.OutputContains("warning : CustomWarning"));
+                """)
+            .BuildAsync(["--configuration", "Release"]);
+
+        Assert.False(result.HasWarning(), result.Output);
+        Assert.False(result.HasError(), result.Output);
     }
 
     [Fact]
@@ -539,515 +349,16 @@ public abstract class SdkTests(
         Assert.False(result.HasWarning("CA1708"));
     }
 
-    [Fact]
-    public async Task Build_WhenRunDotnetBuildInRelease_EmbedsPdbInfo()
+    private static async Task<JsonDocument> ReadAssetsAsync(SdkProjectBuilder project)
     {
-        await using var project = CreateProject();
-
-        var result = await project
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .BuildAsync(["--configuration", "Release"]);
-
-        result.ShouldSucceed();
-
-        var outputFiles = Directory.GetFiles(project.RootFolder / "bin", "*", SearchOption.AllDirectories);
-        AssertDebugInfoExists(outputFiles);
-    }
-
-    [Fact]
-    public async Task Pack_WhenPackingClassLibraryInRelease_ProducesNupkgWithEmbeddedPdb()
-    {
-        await using var project = CreateProject();
-
-        await project
-            .WithOutputType(Val.Library)
-            .PackAsync(["--configuration", "Release"]);
-
-        var nupkg = NuGetPackage.FindSingle(project.RootFolder / "bin" / "Release");
-        var outputFiles = await NuGetPackage.ExtractAsync(nupkg, project.RootFolder / "extracted");
-
-        AssertDebugInfoExists(outputFiles, isPackOutput: true);
-        Assert.Contains(outputFiles, static f => f.EndsWith(".xml", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Pack_WhenPackingInRelease_EmbedsPdbAndIncludesXmlDoc()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithOutputType(Val.Library)
-            .AddSource("Class1.cs", """
-                namespace TestProject;
-
-                /// <summary>Test class.</summary>
-                public class Class1 { }
-                """)
-            .PackAsync(["--configuration", "Release"]);
-
-        Assert.True(result.ExitCode == 0, $"Pack failed with exit code {result.ExitCode}: {result.Output}");
-
-        var nupkg = NuGetPackage.FindSingle(project.RootFolder / "bin" / "Release");
-        var outputFiles = await NuGetPackage.ExtractAsync(nupkg, project.RootFolder / "extracted");
-
-        AssertDebugInfoExists(outputFiles, isPackOutput: true);
-        Assert.Contains(outputFiles, static f => f.EndsWith(".xml", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Pack_WhenPackingClassLibrary_IncludesXmlDocumentation()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithOutputType(Val.Library)
-            .AddSource("Class1.cs", """
-                namespace TestProject;
-
-                /// <summary>Test class.</summary>
-                public class Class1 { }
-                """)
-            .PackAsync();
-
-        Assert.True(result.ExitCode == 0, $"Pack failed with exit code {result.ExitCode}: {result.Output}");
-
-        var nupkg = NuGetPackage.FindSingle(project.RootFolder / "bin" / "Release");
-        var outputFiles = await NuGetPackage.ExtractAsync(nupkg, project.RootFolder / "extracted");
-
-        Assert.Contains(outputFiles, static f => f.EndsWith(".xml", StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData("readme.md")]
-    [InlineData("Readme.md")]
-    [InlineData("ReadMe.md")]
-    [InlineData("README.md")]
-    public async Task Pack_WhenReadmeFileExistsInRoot_IncludesReadmeInPackage(string readmeFileName)
-    {
-        await using var project = CreateProject();
-
-        project.AddFile(readmeFileName, "sample");
-
-        var result = await project
-            .WithOutputType(Val.Library)
-            .AddSource("Class1.cs", """
-                namespace TestProject;
-
-                /// <summary>Test class.</summary>
-                public class Class1 { }
-                """)
-            .PackAsync(["--configuration", "Release"]);
-
-        Assert.True(result.ExitCode == 0, $"Pack failed with exit code {result.ExitCode}: {result.Output}");
-
-        var extractedPath = project.RootFolder / "extracted";
-        var nupkg = NuGetPackage.FindSingle(project.RootFolder / "bin" / "Release");
-        await NuGetPackage.ExtractAsync(nupkg, extractedPath);
-
-        var allFiles = Directory.GetFiles(extractedPath);
-        Assert.Contains("README.md", allFiles.Select(Path.GetFileName));
-        Assert.Equal("sample",
-            await File.ReadAllTextAsync(extractedPath / "README.md", TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public async Task Pack_WhenProjectInSubdirectoryAndReadmeAbove_DoesNotIncludeReadme()
-    {
-        await using var project = CreateProject();
-
-        project.AddFile("README.md", "sample");
-
-        var result = await project
-            .WithFilename("dir/Test.csproj")
-            .WithOutputType(Val.Library)
-            .AddSource("dir/Class1.cs", """
-                namespace TestProject;
-
-                /// <summary>Test class.</summary>
-                public class Class1 { }
-                """)
-            .PackAsync(["dir", "--configuration", "Release"]);
-
-        Assert.True(result.ExitCode == 0, $"Pack failed with exit code {result.ExitCode}: {result.Output}");
-
-        var extractedPath = project.RootFolder / "extracted";
-        var nupkg = NuGetPackage.FindSingle(project.RootFolder / "dir" / "bin" / "Release");
-        await NuGetPackage.ExtractAsync(nupkg, extractedPath);
-
-        Assert.False(File.Exists(extractedPath / "README.md"));
-    }
-
-    [Fact]
-    public async Task Pack_WhenProjectNameIsNotANcpLua_DoesNotApplyPackageProperties()
-    {
-        await using var project = CreateProject();
-
-        project.AddFile("LICENSE.txt", "dummy");
-
-        var result = await project
-            .WithFilename("sample.csproj")
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .PackAsync();
-
-        Assert.Equal(0, result.ExitCode);
-
-        using var packageReader = new PackageArchiveReader(NuGetPackage.FindSingle(project.RootFolder));
-        var nuspecReader = await packageReader.GetNuspecReaderAsync(TestContext.Current.CancellationToken);
-        Assert.NotEqual(SdkBrandingConstants.Author, nuspecReader.GetAuthors());
-        Assert.NotEqual("icon.png", nuspecReader.GetIcon());
-        Assert.DoesNotContain("icon.png", packageReader.GetFiles());
-    }
-
-    [Fact]
-    public async Task Pack_WhenProjectNameIsANcpLua_AppliesPackageProperties()
-    {
-        await using var project = CreateProject();
-
-        project.AddFile("LICENSE.txt", "dummy");
-
-        var result = await project
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .PackAsync();
-
-        Assert.Equal(0, result.ExitCode);
-
-        using var packageReader = new PackageArchiveReader(NuGetPackage.FindSingle(project.RootFolder));
-        var nuspecReader = await packageReader.GetNuspecReaderAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(SdkBrandingConstants.Author, nuspecReader.GetAuthors());
-        Assert.Null(nuspecReader.GetIcon());
-        Assert.DoesNotContain("icon.png", packageReader.GetFiles());
-        Assert.Contains("LICENSE.txt", packageReader.GetFiles());
-    }
-
-    [Fact]
-    public async Task Build_WhenProjectNameIsANcpLuaAnalyzer_Succeeds()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithFilename("ANcpLua.Analyzer.csproj")
-            .WithOutputType(Val.Library)
-            .WithTargetFramework(Tfm.NetStandard20)
-            .AddSource("Sample.cs", """
-                namespace Sample;
-
-                /// <summary>Sample placeholder for analyzer-named project.</summary>
-                public class Sample { }
-                """)
-            .BuildAsync();
-
-        Assert.Equal(0, result.ExitCode);
-    }
-
-    [Fact]
-    public async Task Build_WhenMtpTestProjectRunOnGitHubActions_AddsGitHubActionsTestLogger()
-    {
-        await using var project = CreateProject(SdkTestName);
-
-        var result = await project
-            .WithFilename("Sample.Tests.csproj")
-            .AddSource("Program.cs", """
-                namespace Sample.Tests;
-
-                /// <summary>Sample test class.</summary>
-                public class Tests
-                {
-                    /// <summary>Test method.</summary>
-                    [Fact]
-                    public void Test1() => true.Should().BeTrue();
-                }
-                """)
-            .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
-
-        Assert.Equal(0, result.ExitCode);
-
-        var isGitHubActions = result.GetRecordedProperty("_IsGitHubActions");
-        Assert.True(isGitHubActions == "true",
-            $"Expected _IsGitHubActions='true', but got '{isGitHubActions}'.");
-
-        Assert.True(result.IsMsBuildTargetExecuted("_InjectGitHubActionsLogger"),
-            "_InjectGitHubActionsLogger target did not execute.");
-
-        var items = result.GetMsBuildItems("PackageReference");
-        Assert.Contains(items, static i => i.Contains("GitHubActionsTestLogger", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public async Task Build_WhenMtpTestProjectRunOffCi_DoesNotAddGitHubActionsTestLogger()
-    {
-        await using var project = CreateProject(SdkTestName);
-
-        var result = await project
-            .WithFilename("Sample.Tests.csproj")
-            .AddSource("Program.cs", """
-                namespace Sample.Tests;
-
-                /// <summary>Sample test class.</summary>
-                public class Tests
-                {
-                    [Fact]
-                    public void Test1() => true.Should().BeTrue();
-                }
-                """)
-            .BuildAsync();
-
-        Assert.Equal(0, result.ExitCode);
-
-        Assert.DoesNotContain(result.GetMsBuildItems("PackageReference"),
-            static i => i.Contains("GitHubActionsTestLogger", StringComparison.OrdinalIgnoreCase));
-    }
-
-    [Fact]
-    public async Task Build_WhenCentralPackageManagementEnabled_Succeeds()
-    {
-        await using var project = CreateProject();
-
-        project.AddFile("Directory.Packages.props", """
-            <Project>
-              <PropertyGroup>
-                <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-                <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
-              </PropertyGroup>
-              <ItemGroup>
-              </ItemGroup>
-            </Project>
-            """);
-
-        var result = await project
-            .WithSdkName(SdkTestName)
-            .WithFilename("Sample.Tests.csproj")
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .BuildAsync();
-
-        Assert.Equal(0, result.ExitCode);
-    }
-
-    [Fact]
-    public async Task Build_WhenVulnerablePackageAndNoSuppression_Fails()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithPackage("System.Net.Http", "4.3.3")
-            .WithProperty("NOWARN", "$(NOWARN);NU1510")
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.Equal(1, result.ExitCode);
-    }
-
-    [Fact]
-    public async Task Build_WhenNuGetAuditSuppressed_Succeeds()
-    {
-        await using var project = CreateProject();
-
-        var suppressItem = new XElement("ItemGroup",
-            new XElement("NuGetAuditSuppress",
-                new XAttribute("Include", "https://github.com/advisories/GHSA-7jgj-8wvc-jh57")));
-
-        var result = await project
-            .WithPackage("System.Net.Http", "4.3.3")
-            .WithProperty("NOWARN", "$(NOWARN);NU1510")
-            .WithAdditionalProjectElement(suppressItem)
-            .AddSource("Program.cs", "Console.WriteLine();")
-            .BuildAsync(["--configuration", "Release"]);
-
-        Assert.Equal(0, result.ExitCode);
-    }
-
-    [Fact]
-    public async Task Pack_WhenGitRepositoryInitializedAndCiBuild_IncludesRepositoryMetadata()
-    {
-        await using var project = CreateProject();
-
-        await project.InitializeGitRepositoryAsync();
-
-        var result = await project
-            .WithFilename("ANcpLua.Sample.csproj")
-            .WithOutputType(Val.Library)
-            .AddSource("Class1.cs", """
-                namespace ANcpLua.Sample;
-
-                /// <summary>Sample class.</summary>
-                public static class Class1
-                {
-                }
-                """)
-            .PackAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
-
-        Assert.True(result.ExitCode is 0, result.Output);
-
-        using var packageReader = new PackageArchiveReader(NuGetPackage.FindSingle(project.RootFolder));
-        var nuspecReader = await packageReader.GetNuspecReaderAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(SdkBrandingConstants.Author, nuspecReader.GetAuthors());
-        Assert.Null(nuspecReader.GetIcon());
-        var license = nuspecReader.GetLicenseMetadata()!;
-        Assert.Equal(LicenseType.Expression, license.Type);
-        Assert.Equal(LicenseExpressionType.License, license.LicenseExpression!.Type);
-        Assert.Equal("MIT", ((NuGetLicense)license.LicenseExpression!).Identifier);
-        Assert.Equal("git", nuspecReader.GetRepositoryMetadata().Type);
-        Assert.Equal("https://github.com/ancplua/sample.git", nuspecReader.GetRepositoryMetadata().Url);
-        Assert.Equal("refs/heads/main", nuspecReader.GetRepositoryMetadata().Branch);
-        Assert.NotEmpty(nuspecReader.GetRepositoryMetadata().Commit);
-    }
-
-    [Theory]
-    [InlineData(SdkName)]
-    [InlineData(SdkTestName)]
-    [InlineData(SdkWebName)]
-    public async Task Build_WhenSdkNameDefined_StampsAssemblyWithSdkMetadata(string sdkName)
-    {
-        await using var project = CreateProject(sdkName);
-
-        project.AddDirectoryBuildPropsFile("", sdkName: sdkName);
-
-        var isTestSdk = sdkName == SdkTestName;
-        var outputType = isTestSdk ? Val.Exe : Val.Library;
-        var source = isTestSdk ? "Console.WriteLine();" : "namespace Sample.Tests; public class Foo { }";
-
-        var result = await project
-            .WithFilename("Sample.Tests.csproj")
-            .WithOutputType(outputType)
-            .AddSource("Program.cs", source)
-            .BuildAsync();
-
-        Assert.Equal(0, result.ExitCode);
-
-        var dllPath = Directory
-            .GetFiles(project.RootFolder / "bin" / "Debug", "Sample.Tests.dll", SearchOption.AllDirectories).Single();
-        var metadata = PeImage.ReadAssemblyMetadata(dllPath);
-
-        Assert.Equal(sdkName, metadata.GetValueOrDefault(SdkBrandingConstants.SdkMetadataKey));
-    }
-
-    [Fact]
-    public async Task Build_WhenMultipleTargetFrameworksSet_BuildsBothOutputs()
-    {
-        await using var project = CreateProject()
-            .WithFilename("Sample.csproj")
-            .WithOutputType(Val.Library)
-            .WithProperty("TargetFramework", "")
-            .WithProperty("TargetFrameworks", "net10.0;netstandard2.0")
-            .AddSource("Sample.cs", "namespace Sample; public class Foo { }");
-
-        var result = await project.BuildAsync();
-
-        Assert.True(result.ExitCode is 0, result.Output);
-        Assert.Single(Directory.GetFiles(project.RootFolder / "bin" / "Debug" / "net10.0", "Sample.dll"));
-        Assert.Single(Directory.GetFiles(project.RootFolder / "bin" / "Debug" / "netstandard2.0", "Sample.dll"));
-    }
-
-    [Theory]
-    [InlineData("TargetFramework", "")]
-    [InlineData("TargetFrameworks", "")]
-    public async Task Build_WhenTargetFrameworkPropertySet_ProducesCorrectOutput(string propName, string version)
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithFilename("Sample.csproj")
-            .WithOutputType(Val.Library)
-            .WithProperty(propName, version)
-            .AddSource("Sample.cs", "namespace Sample; public class Foo { }")
-            .BuildAsync();
-
-        Assert.True(result.ExitCode is 0, result.Output);
-
-        var dllPath = Directory
-            .GetFiles(project.RootFolder / "bin" / "Debug", "Sample.dll", SearchOption.AllDirectories).Single();
-
-        var expectedVersion = string.IsNullOrEmpty(version)
-            ? dotnetSdkVersion switch
-            {
-                NetSdkVersion.Net110 => "net11.0",
-                _ => throw new NotSupportedException()
-            }
-            : version;
-
-        var frameworkName = PeImage.ReadTargetFrameworkName(dllPath);
-        Assert.NotNull(frameworkName);
-        Assert.Contains(expectedVersion.Replace("net", "v", StringComparison.Ordinal), frameworkName, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Build_WhenProjectCreatedWithSdk_RecordsAnalyzerAssetsInProjectAssetsJson()
-    {
-        await using var project = CreateProject();
-
-        var result = await project
-            .WithOutputType(Val.Library)
-            .AddSource("Sample.cs", """
-                namespace TestProject;
-
-                /// <summary>Sample class for analyzer asset validation.</summary>
-                public class Sample { }
-                """)
-            .BuildAsync();
-
-        Assert.True(result.ExitCode is 0, result.Output);
-        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
-
-        var assetsText = await File.ReadAllTextAsync(
+        var text = await File.ReadAllTextAsync(
             project.RootFolder / "obj" / "project.assets.json",
             TestContext.Current.CancellationToken);
-        using var document = JsonDocument.Parse(assetsText);
-        var restore = document.RootElement.GetProperty("project").GetProperty("restore");
-        Assert.True(restore.TryGetProperty("restoreEnableAnalyzerAssets", out var enabled) && enabled.GetBoolean());
-
-        var target = document.RootElement.GetProperty("targets").GetProperty(Tfm.Net110);
-        var analyzerEntry = target.EnumerateObject()
-            .Single(static entry => entry.Name.StartsWith("ANcpLua.Analyzers/", StringComparison.OrdinalIgnoreCase));
-        Assert.True(analyzerEntry.Value.TryGetProperty("analyzers", out var analyzers));
-        Assert.Contains(
-            analyzers.EnumerateObject().Select(static asset => asset.Name),
-            static path => path.StartsWith("analyzers/dotnet/", StringComparison.Ordinal)
-                && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
+        return JsonDocument.Parse(text);
     }
 
-    [Fact]
-    public async Task Build_WhenRestoreEnableAnalyzerAssetsIsFalse_DoesNotRecordAnalyzerAssets()
-    {
-        await using var project = CreateProject();
-        project.AddDirectoryBuildPropsFile(
-            postSdkContent: string.Empty,
-            preSdkContent: """
-                <PropertyGroup>
-                    <RestoreEnableAnalyzerAssets>false</RestoreEnableAnalyzerAssets>
-                </PropertyGroup>
-                """);
-
-        var result = await project
-            .WithOutputType(Val.Library)
-            .AddSource("Sample.cs", """
-                namespace TestProject;
-
-                /// <summary>Sample class for analyzer asset override validation.</summary>
-                public class Sample { }
-                """)
-            .BuildAsync();
-
-        Assert.True(result.ExitCode is 0, result.Output);
-        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "false");
-
-        var assetsText = await File.ReadAllTextAsync(
-            project.RootFolder / "obj" / "project.assets.json",
-            TestContext.Current.CancellationToken);
-        using var document = JsonDocument.Parse(assetsText);
-        var restore = document.RootElement.GetProperty("project").GetProperty("restore");
-        Assert.False(restore.TryGetProperty("restoreEnableAnalyzerAssets", out var enabled) && enabled.GetBoolean());
-
-        var target = document.RootElement.GetProperty("targets").GetProperty(Tfm.Net110);
-        var analyzerEntry = target.EnumerateObject()
-            .Single(static entry => entry.Name.StartsWith("ANcpLua.Analyzers/", StringComparison.OrdinalIgnoreCase));
-        Assert.False(analyzerEntry.Value.TryGetProperty("analyzers", out _));
-    }
-
-    private static void AssertDebugInfoExists(IReadOnlyCollection<string> outputFiles, bool isPackOutput = false)
-    {
-        var dllPath = outputFiles.Single(static f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
-        Assert.True(PeImage.HasCodeViewDebugEntry(dllPath));
-
-        if (!isPackOutput)
-            Assert.Contains(outputFiles, static f => f.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase));
-    }
+    private static JsonElement AnalyzerEntry(JsonDocument assets) =>
+        assets.RootElement.GetProperty("targets").GetProperty(Tfm.Net110).EnumerateObject()
+            .Single(static entry => entry.Name.StartsWith(AnalyzerPackage + "/", StringComparison.OrdinalIgnoreCase))
+            .Value;
 }

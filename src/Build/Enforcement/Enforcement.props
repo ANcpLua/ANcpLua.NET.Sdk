@@ -1,49 +1,26 @@
 <Project>
-  <Target Name="_EnforceNoPolySharp" BeforeTargets="ResolveReferences;Restore">
-    <ItemGroup>
-      <_PolySharpRefs Include="@(PackageReference)" Condition="'%(Identity)' == 'PolySharp'"/>
-    </ItemGroup>
-    <Error Condition="'@(_PolySharpRefs)' != ''"
-           Text="POLICY: PolySharp is banned. Use ANcpLua.Roslyn.Utilities.Polyfills instead."/>
-  </Target>
+  <!--
+    The two invariants the SDK checks in a C# project's build. Targets read the final property values, so
+    a project file can still set UseMicrosoftTestingPlatform after this file.
+  -->
 
-  <Target Name="_EnforceNoDisableTransitive" BeforeTargets="BeforeBuild">
-    <Error Condition="'$(DisableTransitiveProjectReferences)' == 'true'"
-           Text="POLICY: DisableTransitiveProjectReferences banned. Use CentralPackageTransitivePinningEnabled."/>
-  </Target>
-
-  <!-- VSTest SDK is still valid for legacy xUnit v2; only banned under MTP -->
-  <Target Name="_EnforceNoVSTestSdk" BeforeTargets="ResolveReferences;Restore"
-          Condition="'$(UseMicrosoftTestingPlatform)' == 'true'">
-    <ItemGroup>
-      <_VSTestSdk Include="@(PackageReference)" Condition="'%(Identity)' == 'Microsoft.NET.Test.Sdk'"/>
-    </ItemGroup>
-    <Error Condition="'@(_VSTestSdk)' != ''"
-           Text="POLICY: Microsoft.NET.Test.Sdk banned when UseMicrosoftTestingPlatform=true. MTP projects don't need VSTest infrastructure."/>
-  </Target>
-
-  <Target Name="_EnforceNoFluentAssertions" BeforeTargets="ResolveReferences;Restore">
-    <ItemGroup>
-      <_FluentAssertions Include="@(PackageReference)" Condition="'%(Identity)' == 'FluentAssertions'"/>
-    </ItemGroup>
-    <Error Condition="'@(_FluentAssertions)' != ''"
-           Text="POLICY: FluentAssertions banned. Use AwesomeAssertions."/>
-  </Target>
-
-  <!-- ANcpLuaSdkSkipCPMEnforcement=true lets the SDK's own tests bypass CPM enforcement -->
-  <Target Name="_EnforceCPM" BeforeTargets="BeforeBuild"
-          Condition="'$(ANcpLuaSdkSkipCPMEnforcement)' != 'true'">
-    <Error Condition="'$(ManagePackageVersionsCentrally)' != 'true'"
-           Text="POLICY: ManagePackageVersionsCentrally=true required in Directory.Packages.props"/>
-    <Error Condition="'$(CentralPackageTransitivePinningEnabled)' != 'true'"
-           Text="POLICY: CentralPackageTransitivePinningEnabled=true required in Directory.Packages.props"/>
-  </Target>
-
-  <Target Name="_EnforceNet11Sdk" BeforeTargets="BeforeBuild">
+  <!-- The rule set is curated against the compiler and analyzers of SDK 11 (docs/specs/shared-rule-set.md):
+       an older SDK lacks rules the set decides, and analyzers compiled against Roslyn 5.12, such as
+       ANcpLua.Analyzers 3, report CS9057 there and run none of their rules. -->
+  <Target Name="_EnforceNet11Sdk" BeforeTargets="BeforeBuild"
+          Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <Error Condition="$([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '11.0.100'))"
-           Text="POLICY: .NET SDK 11.0.100+ required (ANcpLua.Analyzers needs the Roslyn 5.12 compiler). Current: $(NETCoreSdkVersion)"/>
+           Text="POLICY: .NET SDK 11.0.100+ required (the rule set is curated for the SDK 11 analyzers). Current: $(NETCoreSdkVersion)" />
   </Target>
 
-  <Target Name="CheckEnforcement"
-          DependsOnTargets="_EnforceNoPolySharp;_EnforceNoDisableTransitive;_EnforceNoVSTestSdk;_EnforceNoFluentAssertions;_EnforceCPM;_EnforceNet11Sdk"/>
+  <!-- Microsoft.NET.Test.Sdk is the VSTest host. A project on Microsoft.Testing.Platform runs as its own
+       executable, and with both the test run depends on which host a command picks. -->
+  <Target Name="_EnforceNoVSTestSdk" BeforeTargets="ResolveReferences;Restore"
+          Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(UseMicrosoftTestingPlatform)' == 'true'">
+    <ItemGroup>
+      <_ANcpLuaVSTestSdk Include="@(PackageReference)" Condition="'%(Identity)' == 'Microsoft.NET.Test.Sdk'" />
+    </ItemGroup>
+    <Error Condition="'@(_ANcpLuaVSTestSdk)' != ''"
+           Text="POLICY: Microsoft.NET.Test.Sdk banned when UseMicrosoftTestingPlatform=true. MTP projects don't need VSTest infrastructure." />
+  </Target>
 </Project>

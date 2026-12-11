@@ -1,12 +1,24 @@
-<Project Sdk="ANcpLua.NET.Sdk.Test">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <UseMicrosoftTestingPlatform>true</UseMicrosoftTestingPlatform>
+    <IsPackable>false</IsPackable>
     <RootNamespace>MyWeb.Tests</RootNamespace>
     <AssemblyName>MyWeb.Tests</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2"/>
+    <PackageReference Include="AwesomeAssertions"/>
+    <PackageReference Include="AwesomeAssertions.Analyzers" PrivateAssets="all"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit"/>
+    <Using Include="AwesomeAssertions"/>
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MyWeb\MyWeb.csproj"/>

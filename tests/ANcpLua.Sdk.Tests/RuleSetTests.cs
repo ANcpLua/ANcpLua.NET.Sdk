@@ -11,15 +11,13 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
 {
     private static readonly string s_config = RepositoryRoot.Locate()["src/Config"];
 
-    // The set's curated files, and the file of each analyzer package that ships its rules' states
-    // (tools/ConfigFilesGenerator/PackageRuleStates.cs copies them from the package).
+    // The set's curated files. An analyzer package the set does not curate keeps its authors' states.
     private static readonly string[] s_curatedFiles =
     [
         "Rider.editorconfig",
         "Global.editorconfig",
         "Compiler.editorconfig",
-        "Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig",
-        "Analyzer.ANcpLua.Analyzers.editorconfig"
+        "Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig"
     ];
 
     // A member that nothing uses: IDE0051 in the build, UnusedMember.Local in Rider.
@@ -101,41 +99,46 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
         twice.Should().BeEmpty();
     }
 
-    /// <summary>A4: a project on Microsoft.NET.Sdk gets the set through a PackageReference, in a Debug build without CI.</summary>
+    /// <summary>
+    ///     A4: a project on Microsoft.NET.Sdk under a Directory.Build.props with the Sdk element gets the set in a
+    ///     Debug build without CI, and nothing beyond it and the build defaults.
+    /// </summary>
     [Fact]
-    public async Task PackageReference_OnMicrosoftNetSdk_AppliesTheRuleSetAndNothingElse()
-    {
-        await using var project = SdkProjectBuilder.Create(Fixture, SdkImportStyle.SdkElementDirectoryBuildProps);
-        project.AddFile("Directory.Build.props", "<Project />");
-
-        var result = await project
-            .WithOutputType(Val.Library)
-            .WithPackage(PackageFixture.SdkName, Fixture.Version)
-            .RecordProperties("ANcpLuaRulesImported", "EnforceCodeStyleInBuild", "AnalysisMode", "ANcpLuaSdkName", "GenerateDocumentationFile")
-            .AddSource("Sample.cs", UnusedPrivateMember)
-            .BuildAsync(["--configuration", "Debug"]);
-
-        result.ShouldSucceed().ShouldHaveWarning("IDE0051");
-        result.ShouldHaveRecordedProperty("ANcpLuaRulesImported", "true");
-        result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
-        result.ShouldHaveRecordedProperty("AnalysisMode", "None");
-        result.ShouldHaveRecordedProperty("ANcpLuaSdkName", null);
-        // The SDK turns documentation files on; Microsoft.NET.Sdk leaves them off.
-        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "false");
-    }
-
-    /// <summary>A5: a project on the SDK reports the same rule in the same Debug build.</summary>
-    [Fact]
-    public async Task Sdk_AppliesTheRuleSetInADebugBuildWithoutCi()
+    public async Task SdkElement_OnMicrosoftNetSdk_AppliesTheRuleSetInADebugBuildWithoutCi()
     {
         await using var project = SdkProjectBuilder.Create(Fixture);
 
         var result = await project
             .WithOutputType(Val.Library)
+            .RecordProperties("EnforceCodeStyleInBuild", "AnalysisMode", "GenerateDocumentationFile", "TreatWarningsAsErrors")
             .AddSource("Sample.cs", UnusedPrivateMember)
             .BuildAsync(["--configuration", "Debug"]);
 
         result.ShouldSucceed().ShouldHaveWarning("IDE0051");
+        result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
+        result.ShouldHaveRecordedProperty("AnalysisMode", "None");
+        // Microsoft.NET.Sdk's own values: the SDK sets neither since 6.0.
+        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "false");
+        result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
+    }
+
+    /// <summary>A5: a project on Microsoft.NET.Sdk.Web under the same Directory.Build.props gets the defaults and the set.</summary>
+    [Fact]
+    public async Task SdkElement_OnMicrosoftNetSdkWeb_AppliesTheDefaultsAndTheRuleSet()
+    {
+        await using var project = SdkProjectBuilder.Create(Fixture);
+
+        var result = await project
+            .WithProjectSdk(ProjectSdk.Web)
+            .WithOutputType(Val.Library)
+            .RecordProperties("UsingMicrosoftNETSdkWeb", "RestoreEnableAnalyzerAssets", "AnalysisMode")
+            .AddSource("Sample.cs", UnusedPrivateMember)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldHaveWarning("IDE0051");
+        result.ShouldHaveRecordedProperty("UsingMicrosoftNETSdkWeb", "true");
+        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
+        result.ShouldHaveRecordedProperty("AnalysisMode", "None");
     }
 
     // 'count' breaks the naming style for private fields (IDE1006, off in the set); 'Unused' is IDE0051 (on).
@@ -189,7 +192,8 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
     }
 
     // CS1591 for the undocumented type, CS1573 for the parameter without a param tag; any assembly
-    // without CLSCompliant is CA1014. Each is reported only where a documentation file is written.
+    // without CLSCompliant is CA1014. Each is reported only where a documentation file is written, which a
+    // project turns on itself since 6.0.
     private const string UndocumentedCode = """
         namespace Consumer;
 
@@ -201,7 +205,7 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
         }
         """;
 
-    /// <summary>A10: the set's keys turn the documentation warnings off in a project on the SDK.</summary>
+    /// <summary>A10: the set's keys turn the documentation warnings off in a project that writes a documentation file.</summary>
     [Fact]
     public async Task Sdk_TurnsTheDocumentationWarningsOffThroughTheSet()
     {
@@ -209,6 +213,7 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
 
         var result = await project
             .WithOutputType(Val.Library)
+            .WithProperty("GenerateDocumentationFile", "true")
             .RecordProperties("GenerateDocumentationFile")
             .AddSource("Sample.cs", UndocumentedCode)
             .BuildAsync(["--configuration", "Debug"]);
@@ -222,6 +227,7 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
     public async Task RepositoryGlobalConfig_TurnsTheDocumentationWarningsOn()
     {
         await using var project = SdkProjectBuilder.Create(Fixture);
+        project.WithProperty("GenerateDocumentationFile", "true");
         project.AddFile(".globalconfig", """
             is_global = true
             global_level = 100

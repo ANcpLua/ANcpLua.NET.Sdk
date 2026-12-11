@@ -4,9 +4,13 @@
     $(Version)         — passed by `dotnet pack -p:Version=X.Y.Z` (or build.ps1).
                          Stamped into template defaults so a fresh `dotnet new`
                          pins the SDK version this Templates package shipped with.
-    $(DotNetSdkVersion)— from Build/Common/Version.props, auto-imported by the
-                         repo's Directory.Packages.props.
+    $(DotNetSdkVersion)— sdk.version of this repository's global.json, the SDK the
+                         rule set is curated against; the first "version" key there.
   -->
+
+  <PropertyGroup>
+    <DotNetSdkVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\global.json')), '(?&lt;="version"\s*:\s*")[^"]+'))</DotNetSdkVersion>
+  </PropertyGroup>
 
   <PropertyGroup>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -145,7 +149,7 @@
     <Error Condition="'$(Version)' == ''"
            Text="Version is empty — pass -p:Version=X.Y.Z (or run build.ps1)."/>
     <Error Condition="'$(DotNetSdkVersion)' == ''"
-           Text="DotNetSdkVersion is empty — Build/Common/Version.props did not import or did not define it."/>
+           Text="DotNetSdkVersion is empty — global.json has no sdk.version."/>
 
     <ItemGroup>
       <_ExtraFiles Include="$(MSBuildThisFileDirectory)..\LICENSE.txt">

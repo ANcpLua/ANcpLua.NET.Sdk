@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    ANcpLua.NET.Sdk 6 is an additional MSBuild SDK, not a project SDK. A repository names it once, in its
+    root Directory.Build.props, and pins its version in global.json under msbuild-sdks:
+
+      <Project>
+        <Sdk Name="ANcpLua.NET.Sdk" />
+      </Project>
+
+    Every project keeps Microsoft.NET.Sdk or Microsoft.NET.Sdk.Web as its own SDK. MSBuild imports this
+    file at the top of Directory.Build.props and Sdk.targets at its bottom, so both come before the
+    project file and a project can change what they set. An Sdk element takes no Condition and also
+    reaches projects that are not C#, such as a JavaScript .esproj; the files below apply to .csproj
+    projects only.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Build\Common\Common.props" />
+  <Import Project="$(MSBuildThisFileDirectory)..\Config\Rules.props" />
+</Project>

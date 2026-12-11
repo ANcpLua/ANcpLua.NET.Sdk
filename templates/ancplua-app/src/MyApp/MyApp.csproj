@@ -1,4 +1,4 @@
-<Project Sdk="ANcpLua.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -6,7 +6,6 @@
     <RootNamespace>MyApp</RootNamespace>
     <AssemblyName>MyApp</AssemblyName>
     <IsPackable>false</IsPackable>
-    <PackAsTool>false</PackAsTool>
   </PropertyGroup>
 
 </Project>

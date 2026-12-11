@@ -1,0 +1,10 @@
+<Project>
+  <!-- ANcpLua.NET.Sdk: build and restore defaults and the shared rule set for every C# project below.
+       global.json pins its version under msbuild-sdks. -->
+  <Sdk Name="ANcpLua.NET.Sdk" />
+
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>

@@ -1,13 +1,11 @@
 <Project>
   <!--
     The shared rule set (docs/specs/shared-rule-set.md): one import decides what the compiler, the
-    .NET analyzers and Rider report as a warning. ANcpLua.NET.Sdk imports this file for its consumers;
-    a project on Microsoft.NET.Sdk gets it through a PackageReference to ANcpLua.NET.Sdk, whose
-    build/ANcpLua.NET.Sdk.props imports it and nothing else of the SDK. Published from 4.2.1 on.
+    .NET analyzers and Rider report as a warning. ANcpLua.NET.Sdk's Sdk.props imports this file; this
+    repository's Directory.Build.props imports it from source. Both groups are for .csproj projects only,
+    because the Sdk element also reaches projects that are not C# (Build/Common/Common.props says why).
   -->
-  <PropertyGroup>
-    <ANcpLuaRulesImported>true</ANcpLuaRulesImported>
-
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <!-- The build owns compiler and analyzer rules, so the analyzers run in every build, in every
          configuration: a Debug build on a laptop and a Release build in CI report the same findings. -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
@@ -20,11 +18,9 @@
   </PropertyGroup>
 
   <!-- Every file is a global AnalyzerConfig (is_global = true): the compiler, the analyzers, jb and
-       Rider read it from wherever the package lies, and a repository's own .editorconfig overrides it.
-       The ANcpLua.NET.Sdk.*.editorconfig overlays belong to SDK variants and are added by the SDK. -->
-  <ItemGroup>
+       Rider read it from wherever the package lies, and a repository's own .editorconfig overrides it. -->
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)*.editorconfig"
-                       Exclude="$(MSBuildThisFileDirectory)ANcpLua.NET.Sdk*.editorconfig"
                        Link="ANcpLua.Rules\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

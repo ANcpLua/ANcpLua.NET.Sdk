@@ -8,9 +8,18 @@ using Xunit;
 
 namespace ANcpLua.Sdk.Tests.Infrastructure;
 
+/// <summary>
+///     A throwaway consumer of the packed SDK, shaped the way a repository uses ANcpLua.NET.Sdk 6: a project on
+///     Microsoft.NET.Sdk (or another project SDK), one <c>&lt;Sdk Name="ANcpLua.NET.Sdk" /&gt;</c> in the root
+///     Directory.Build.props, and the SDK's version in global.json under msbuild-sdks.
+/// </summary>
 public sealed class SdkProjectBuilder : IAsyncDisposable
 {
     private const string DefaultProjectFilename = "ANcpLua.TestProject.csproj";
+
+    // The JavaScript project SDK nami's nami.mcp.esproj uses (its global.json, 2026-12-11).
+    private const string JavaScriptSdkName = "Microsoft.VisualStudio.JavaScript.Sdk";
+    private const string JavaScriptSdkVersion = "1.0.7204101";
 
     private readonly PackageFixture _fixture;
     private readonly TemporaryDirectory _directory = TemporaryDirectory.Create();
@@ -18,32 +27,27 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
     private readonly List<NuGetReference> _packages = [];
     private readonly List<(string Name, string Content)> _sourceFiles = [];
     private readonly List<XElement> _additionalProjectElements = [];
-    private readonly Dictionary<string, string> _extraProperties = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal)
+    {
+        ["ImplicitUsings"] = "enable",
+        ["Nullable"] = "enable"
+    };
     private readonly HashSet<string> _propertiesToRecord = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, string> _msbuildSdks = new(StringComparer.Ordinal);
 
-    private string _sdkName;
+    private string _projectSdk = ProjectSdk.Default;
     private string _projectFilename = DefaultProjectFilename;
-    private NetSdkVersion _sdkVersion = NetSdkVersion.Net110;
+    private string _directoryBuildPropsContent = string.Empty;
+    private bool _withSdkElement = true;
     private string? _targetFramework;
     private string? _outputType;
-    private bool _omitOutputType;
     private int _buildCount;
 
-    private SdkProjectBuilder(PackageFixture fixture, SdkImportStyle importStyle, string sdkName)
+    private SdkProjectBuilder(PackageFixture fixture)
     {
         _fixture = fixture;
-        ImportStyle = importStyle;
-        _sdkName = sdkName;
         _githubStepSummaryFile = _directory.CreateEmptyFile("GITHUB_STEP_SUMMARY.txt");
-
-        _directory.CreateTextFile("global.json", """
-            {
-              "sdk": {
-                "rollForward": "latestMinor",
-                "version": "11.0.101"
-              }
-            }
-            """);
+        _msbuildSdks[PackageFixture.SdkName] = fixture.Version;
 
         _directory.CreateTextFile("NuGet.config", $"""
             <configuration>
@@ -57,14 +61,11 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
                 </packageSources>
             </configuration>
             """);
-
-        if (importStyle is SdkImportStyle.SdkElementDirectoryBuildProps)
-            AddDirectoryBuildPropsFile(string.Empty);
     }
 
-    private SdkImportStyle ImportStyle { get; }
-
     public FullPath RootFolder => _directory.FullPath;
+
+    public string ProjectFilename => _projectFilename;
 
     public IEnumerable<(string Name, string Value)> GitHubEnvironmentVariables
     {
@@ -77,13 +78,14 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
         Justification = "The factory returns the builder unowned; every call site wraps the result in `await using`.")]
-    public static SdkProjectBuilder Create(
-        PackageFixture fixture,
-        SdkImportStyle style = SdkImportStyle.SdkElement,
-        string? sdkName = null) =>
-        new SdkProjectBuilder(fixture, style, sdkName ?? PackageFixture.SdkName)
-            .WithTargetFramework(Tfm.Net110)
-            .WithProperty("ANcpLuaSdkSkipCPMEnforcement", "true");
+    public static SdkProjectBuilder Create(PackageFixture fixture) =>
+        new SdkProjectBuilder(fixture).WithTargetFramework(Tfm.Net110);
+
+    public SdkProjectBuilder WithProjectSdk(string projectSdk)
+    {
+        _projectSdk = projectSdk;
+        return this;
+    }
 
     public SdkProjectBuilder WithTargetFramework(string tfm)
     {
@@ -94,19 +96,6 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
     public SdkProjectBuilder WithOutputType(string type)
     {
         _outputType = type;
-        _omitOutputType = false;
-        return this;
-    }
-
-    public SdkProjectBuilder OmitOutputType()
-    {
-        _omitOutputType = true;
-        return this;
-    }
-
-    public SdkProjectBuilder WithLangVersion(string version = Val.Latest)
-    {
-        _extraProperties[Prop.LangVersion] = version;
         return this;
     }
 
@@ -119,20 +108,11 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
                 break;
             case Prop.OutputType:
                 _outputType = value;
-                _omitOutputType = false;
                 break;
             default:
-                _extraProperties[name] = value;
+                _properties[name] = value;
                 break;
         }
-
-        return this;
-    }
-
-    public SdkProjectBuilder WithProperties(params (string Key, string Value)[] properties)
-    {
-        foreach (var (key, value) in properties)
-            WithProperty(key, value);
 
         return this;
     }
@@ -149,21 +129,23 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         return this;
     }
 
-    public SdkProjectBuilder WithDotnetSdkVersion(NetSdkVersion version)
-    {
-        _sdkVersion = version;
-        return this;
-    }
-
-    public SdkProjectBuilder WithSdkName(string name)
-    {
-        _sdkName = name;
-        return this;
-    }
-
     public SdkProjectBuilder WithAdditionalProjectElement(XElement element)
     {
         _additionalProjectElements.Add(element);
+        return this;
+    }
+
+    /// <summary>Content of the root Directory.Build.props after the Sdk element.</summary>
+    public SdkProjectBuilder WithDirectoryBuildPropsContent(string content)
+    {
+        _directoryBuildPropsContent = content;
+        return this;
+    }
+
+    /// <summary>Leaves the Sdk element out of Directory.Build.props, for a baseline of the same projects without the SDK.</summary>
+    public SdkProjectBuilder WithoutSdkElement()
+    {
+        _withSdkElement = false;
         return this;
     }
 
@@ -189,70 +171,78 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         return path;
     }
 
-    public void AddDirectoryBuildPropsFile(string postSdkContent, string preSdkContent = "", string? sdkName = null)
+    /// <summary>
+    ///     A JavaScript project under the same Directory.Build.props, as nami's nami.mcp.esproj is. It runs no
+    ///     package manager, so restore and evaluation need nothing but the SDK from nuget.org.
+    /// </summary>
+    public FullPath AddJavaScriptProject(string relativePath)
     {
-        var sdk = ImportStyle is SdkImportStyle.SdkElementDirectoryBuildProps
-            ? SdkElement(sdkName ?? _sdkName)
-            : string.Empty;
-
-        AddFile("Directory.Build.props", $"""
-            <Project>
-                <PropertyGroup>
-                    <DisableVersionAnalyzer>true</DisableVersionAnalyzer>
-                </PropertyGroup>
-                {preSdkContent}
-                {sdk}
-                {postSdkContent}
+        _msbuildSdks[JavaScriptSdkName] = JavaScriptSdkVersion;
+        return AddFile(relativePath, $"""
+            <Project Sdk="{JavaScriptSdkName}">
+              <PropertyGroup>
+                <ShouldRunNpmInstall>false</ShouldRunNpmInstall>
+                <ShouldRunBuildScript>false</ShouldRunBuildScript>
+              </PropertyGroup>
             </Project>
             """);
     }
 
     public Task<BuildResult> BuildAsync(
         string[]? buildArguments = null,
-        (string Name, string Value)[]? environmentVariables = null) =>
-        RunMaterializedAsync("build", buildArguments, environmentVariables);
-
-    public Task<BuildResult> PackAsync(
-        string[]? arguments = null,
-        (string Name, string Value)[]? environmentVariables = null) =>
-        RunMaterializedAsync("pack", arguments, environmentVariables);
-
-    private Task<BuildResult> RunMaterializedAsync(
-        string command,
-        string[]? arguments,
-        (string Name, string Value)[]? environmentVariables)
+        (string Name, string Value)[]? environmentVariables = null)
     {
+        Materialize();
+        return ExecuteDotnetCommandAsync("build", buildArguments, environmentVariables);
+    }
+
+    /// <summary>Runs dotnet with the given arguments in the project folder, without a binary log.</summary>
+    public async Task<(int ExitCode, string Output)> RunDotnetAsync(params string[] arguments)
+    {
+        Materialize();
+        var (exitCode, output) = await RunWithRetriesAsync([.. arguments], null);
+        Output?.WriteLine("Process exit code: " + exitCode);
+        Output?.WriteLine(XmlSanitizer.Sanitize(output));
+        return (exitCode, output);
+    }
+
+    private void Materialize()
+    {
+        var sdks = string.Join(",\n", _msbuildSdks.Select(static sdk => $"    \"{sdk.Key}\": \"{sdk.Value}\""));
+        AddFile("global.json", $$"""
+            {
+              "sdk": {
+                "rollForward": "latestMinor",
+                "version": "11.0.101"
+              },
+              "msbuild-sdks": {
+            {{sdks}}
+              }
+            }
+            """);
+
+        var sdkElement = _withSdkElement ? $"""<Sdk Name="{PackageFixture.SdkName}" />""" : string.Empty;
+        AddFile("Directory.Build.props", $"""
+            <Project>
+                {sdkElement}
+                {_directoryBuildPropsContent}
+            </Project>
+            """);
+
         GenerateCsprojFile();
         foreach (var (name, content) in _sourceFiles)
             AddFile(name, content);
-
-        return ExecuteDotnetCommandAsync(command, arguments, environmentVariables);
-    }
-
-    public async Task InitializeGitRepositoryAsync()
-    {
-        await ExecuteGitCommand("init");
-        await ExecuteGitCommand("add", ".");
-        await ExecuteGitCommand("commit", "-m", "Initial commit");
-        await ExecuteGitCommand("remote", "add", "origin", "https://github.com/ancplua/sample.git");
     }
 
     private void GenerateCsprojFile()
     {
-        var rootSdk = ImportStyle is SdkImportStyle.ProjectElement
-            ? $"{_sdkName}/{_fixture.Version}"
-            : "Microsoft.NET.Sdk";
-        var innerSdk = ImportStyle is SdkImportStyle.SdkElement ? SdkElement(_sdkName) : string.Empty;
-
         var properties = new XElement("PropertyGroup",
             new XElement("ErrorLog", "BuildOutput.$(TargetFramework).sarif,version=2.1"),
-            new XElement("ManagePackageVersionsCentrally", "false"));
+            new XElement("OutputType", _outputType ?? "exe"));
 
-        if (!_omitOutputType)
-            properties.Add(new XElement("OutputType", _outputType ?? "exe"));
         if (_targetFramework is not null)
             properties.Add(new XElement("TargetFramework", _targetFramework));
-        foreach (var (key, value) in _extraProperties)
+        foreach (var (key, value) in _properties)
             properties.Add(new XElement(key, value));
 
         var packages = new XElement("ItemGroup");
@@ -262,8 +252,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
                 new XAttribute("Version", package.Version)));
 
         AddFile(_projectFilename, $"""
-            <Project Sdk="{rootSdk}">
-                {innerSdk}
+            <Project Sdk="{_projectSdk}">
                 {properties}
                 {packages}
                 {string.Join('\n', _additionalProjectElements.Select(static e => e.ToString()))}
@@ -271,8 +260,6 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             </Project>
             """);
     }
-
-    private string SdkElement(string sdkName) => $"""<Sdk Name="{sdkName}" Version="{_fixture.Version}" />""";
 
     public async ValueTask DisposeAsync()
     {
@@ -284,15 +271,6 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         await _directory.DisposeAsync();
     }
 
-    private static readonly (string Key, string Value)[] s_gitConfig =
-    [
-        ("user.name", "sample"),
-        ("user.email", "sample@example.com"),
-        ("commit.gpgsign", "false"),
-        ("core.autocrlf", "false"),
-        ("init.defaultBranch", "main")
-    ];
-
     private static ITestOutputHelper? Output => TestContext.Current.TestOutputHelper;
 
     private async Task<BuildResult> ExecuteDotnetCommandAsync(
@@ -303,17 +281,41 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         _buildCount++;
         LogProjectFiles(command);
 
-        var dotnetPath = await DotNetSdk.GetAsync(_sdkVersion);
-        var dotnetRoot = Path.GetDirectoryName(dotnetPath.Value)
-                         ?? throw new InvalidOperationException("Cannot resolve dotnet root.");
-        var vstestDiagPath = _directory.FullPath / "vstestdiag.txt";
-
         var processArguments = new List<string> { command };
         if (arguments is not null)
             processArguments.AddRange(arguments);
         processArguments.Add("/bl");
 
-        var configureEnvironment = BuildEnvironmentConfigurator(command, dotnetPath, dotnetRoot, vstestDiagPath, environmentVariables);
+        var (exitCode, output) = await RunWithRetriesAsync(processArguments, environmentVariables);
+
+        Output?.WriteLine("Process exit code: " + exitCode);
+        Output?.WriteLine(XmlSanitizer.Sanitize(output));
+
+        var sarif = LoadSarif();
+        if (sarif is not null)
+            Output?.WriteLine("Sarif result:\n" +
+                              XmlSanitizer.Sanitize(string.Join("\n", sarif.AllResults().Select(static r => r.ToString()))));
+
+        if (output.Contains("Could not resolve SDK", StringComparison.Ordinal))
+            Assert.Fail("The SDK cannot be found, expected version: " + _fixture.Version);
+
+        var binlog = await File.ReadAllBytesAsync(_directory.FullPath / "msbuild.binlog");
+        TestContext.Current.AddAttachment($"msbuild{_buildCount}.binlog", binlog);
+
+        return new BuildResult(exitCode, output, sarif, binlog)
+        {
+            RecordedProperties = LoadRecordedProperties(_directory.FullPath)
+        };
+    }
+
+    private async Task<(int ExitCode, string Output)> RunWithRetriesAsync(
+        List<string> processArguments,
+        (string Name, string Value)[]? environmentVariables)
+    {
+        var dotnetPath = await DotNetSdk.GetAsync(NetSdkVersion.Net110);
+        var dotnetRoot = Path.GetDirectoryName(dotnetPath.Value)
+                         ?? throw new InvalidOperationException("Cannot resolve dotnet root.");
+        var configureEnvironment = BuildEnvironmentConfigurator(dotnetPath, dotnetRoot, environmentVariables);
 
         Output?.WriteLine("Executing: " + dotnetPath + " " + string.Join(' ', processArguments));
 
@@ -337,54 +339,12 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             (exitCode, output) = await RunAsync();
         }
 
-        Output?.WriteLine("Process exit code: " + exitCode);
-        Output?.WriteLine(XmlSanitizer.Sanitize(output));
-
-        var sarif = LoadSarif();
-        if (sarif is not null)
-            Output?.WriteLine("Sarif result:\n" +
-                              XmlSanitizer.Sanitize(string.Join("\n", sarif.AllResults().Select(static r => r.ToString()))));
-
-        if (output.Contains("Could not resolve SDK", StringComparison.Ordinal))
-            Assert.Fail("The SDK cannot be found, expected version: " + _fixture.Version);
-
-        var binlog = await File.ReadAllBytesAsync(_directory.FullPath / "msbuild.binlog");
-        TestContext.Current.AddAttachment($"msbuild{_buildCount}.binlog", binlog);
-
-        if (File.Exists(vstestDiagPath))
-            TestContext.Current.AddAttachment(
-                vstestDiagPath.Name,
-                XmlSanitizer.Sanitize(await File.ReadAllTextAsync(vstestDiagPath)));
-
-        return new BuildResult(exitCode, output, sarif, binlog)
-        {
-            RecordedProperties = LoadRecordedProperties(_directory.FullPath)
-        };
-    }
-
-    private async Task ExecuteGitCommand(params string[] arguments)
-    {
-        var gitArguments = new List<string>();
-        foreach (var (key, value) in s_gitConfig)
-        {
-            gitArguments.Add("-c");
-            gitArguments.Add($"{key}={value}");
-        }
-
-        gitArguments.AddRange(arguments);
-
-        await ProcessWrapper.Create("git")
-            .WithWorkingDirectory(_directory.FullPath)
-            .WithArguments(gitArguments)
-            .WithValidation(ProcessValidationMode.None)
-            .ExecuteBufferedAsync(TestContext.Current.CancellationToken);
+        return (exitCode, output);
     }
 
     private Action<ProcessWrapperEnvironmentVariables> BuildEnvironmentConfigurator(
-        string command,
         FullPath dotnetPath,
         string dotnetRoot,
-        FullPath vstestDiagPath,
         (string Name, string Value)[]? callerEnvironment)
     {
         var packageDirectory = _fixture.PackageDirectory;
@@ -411,7 +371,6 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             // its own, and a server that misses its connect window falls back mid-build, which left
             // binlog item lists empty on CI. Build in-process instead.
             variables.Set("DOTNET_CLI_USE_MSBUILD_SERVER", "0");
-            variables.Set("VSTestDiag", vstestDiagPath);
             variables.Set("DOTNET_ROOT", dotnetRoot);
             if (architectureRootKey is not null)
                 variables.Set(architectureRootKey, dotnetRoot);
@@ -422,15 +381,6 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             variables.Set("NUGET_PLUGINS_CACHE_PATH", packageDirectory / "nuget-plugins-cache");
             if (msbuildSdksPath is not null)
                 variables.Set("MSBuildSDKsPath", msbuildSdksPath);
-
-            // A pack in CI mode runs the SBOM step, and its component detection starts `ant -version`,
-            // `mvn --version`, `pip --version` and `python -m pip --version` from PATH on every scan,
-            // whatever the project contains; the task has no parameter that limits the detectors
-            // (Microsoft.Sbom.Targets 4.1.5, measured 2026-12-09). A throwaway pack needs no tool but
-            // dotnet, so its PATH holds the dotnet root alone and it starts nothing from the machine it
-            // runs on. PackEnvironmentTests shows both halves; a caller's own PATH below still wins.
-            if (command is "pack")
-                variables.Set("PATH", dotnetRoot);
 
             if (callerEnvironment is not null)
                 foreach (var (name, value) in callerEnvironment)

@@ -5,54 +5,29 @@
     <version>$version$</version>
     <authors>ANcpLua</authors>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
-    <description>ANcpLua SDK for .NET projects</description>
+    <description>An additional MSBuild SDK for C# projects on Microsoft.NET.Sdk: build and restore defaults and the shared rule set for the compiler, the .NET analyzers and Rider. Named once in a repository's Directory.Build.props.</description>
     <readme>README.md</readme>
     <license type="expression">MIT</license>
     <repository type="git" url="$RepositoryUrl$" commit="$RepositoryCommit$" branch="$RepositoryBranch$"/>
   </metadata>
   <files>
-    <!-- SDK Entry Points -->
-    <file src="Sdk/ANcpLua.NET.Sdk/Sdk.props" target="Sdk/Sdk.props"/>
-    <file src="Sdk/ANcpLua.NET.Sdk/Sdk.targets" target="Sdk/Sdk.targets"/>
+    <!-- SDK entry points -->
+    <file src="Sdk/Sdk.props" target="Sdk/"/>
+    <file src="Sdk/Sdk.targets" target="Sdk/"/>
 
-    <!-- Imported by NuGet when the package is a PackageReference instead of the project's SDK:
-         the shared rule set alone (docs/specs/shared-rule-set.md) -->
-    <file src="Build/Package/ANcpLua.NET.Sdk.props" target="build/ANcpLua.NET.Sdk.props"/>
-
-    <!-- Build/Common - Core MSBuild logic -->
+    <!-- Build defaults and the build checks -->
     <file src="Build/Common/Common.props" target="Build/Common/"/>
-    <file src="Build/Common/Common.targets" target="Build/Common/"/>
-    <file src="Build/Common/Version.props" target="Build/Common/"/>
-    <file src="Build/Common/ContinuousIntegrationBuild.props" target="Build/Common/"/>
-    <file src="Build/Common/Tests.targets" target="Build/Common/"/>
-    <file src="Build/Common/GlobalPackages.props" target="Build/Common/"/>
-    <file src="Build/Common/SourceGenerators.targets" target="Build/Common/"/>
-
-    <!-- Build/Enforcement - Policy, determinism, version checks -->
     <file src="Build/Enforcement/Enforcement.props" target="Build/Enforcement/"/>
-    <file src="Build/Enforcement/DeterminismAndSourceLink.props" target="Build/Enforcement/"/>
-    <file src="Build/Enforcement/VersionEnforcement.targets" target="Build/Enforcement/"/>
 
-    <!-- Config - Analyzer, style, banned-symbol, and test settings
-         (enumerated, not globbed — NuGet pack on Windows does not expand Config/*) -->
-    <file src="Config/Analyzer.ANcpLua.Analyzers.editorconfig" target="Config/"/>
-    <file src="Config/Analyzer.AwesomeAssertions.Analyzers.editorconfig" target="Config/"/>
+    <!-- The shared rule set (enumerated, not globbed: NuGet pack on Windows does not expand Config/*) -->
     <file src="Config/Analyzer.Microsoft.CodeAnalysis.Analyzers.editorconfig" target="Config/"/>
-    <file src="Config/Analyzer.Microsoft.CodeAnalysis.BannedApiAnalyzers.editorconfig" target="Config/"/>
     <file src="Config/Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig" target="Config/"/>
-    <file src="Config/Analyzer.System.ClientModel.editorconfig" target="Config/"/>
-    <file src="Config/Analyzer.xunit.analyzers.editorconfig" target="Config/"/>
-    <file src="Config/ANcpLua.NET.Sdk.SingleFileApp.editorconfig" target="Config/"/>
-    <file src="Config/ANcpLua.NET.Sdk.Web.editorconfig" target="Config/"/>
-    <file src="Config/BannedSymbols.txt" target="Config/"/>
-    <file src="Config/BannedSymbols.NewtonsoftJson.txt" target="Config/"/>
     <file src="Config/CodingStyle.editorconfig" target="Config/"/>
     <file src="Config/Compiler.editorconfig" target="Config/"/>
     <file src="Config/Global.editorconfig" target="Config/"/>
     <file src="Config/NamingConvention.editorconfig" target="Config/"/>
     <file src="Config/Rider.editorconfig" target="Config/"/>
     <file src="Config/Rules.props" target="Config/"/>
-    <file src="Config/default.runsettings" target="Config/"/>
 
     <file src="../LICENSE.txt" target=""/>
     <file src="../README.md" target=""/>

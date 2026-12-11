@@ -1,15 +1,23 @@
 <Project>
 
   <!--
-    Required by ANcpLua.NET.Sdk(.Web): the SDK enables Central Package Management
-    by default and uses <GlobalPackageReference> to inject analyzers.
-    Without this file, restore fails with NU1015. Do not delete.
-    Add <PackageVersion Include="..." Version="..."/> entries below as you
-    add <PackageReference> items to project files.
+    Central Package Management: every PackageReference takes its version from a PackageVersion here.
+    ANcpLua.NET.Sdk adds no package to a project; the analyzers and test packages below are this
+    solution's own choice.
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
+
+  <ItemGroup Label="Analyzers">
+    <GlobalPackageReference Include="ANcpLua.Analyzers" Version="3.2.0"/>
+  </ItemGroup>
+
+  <ItemGroup Label="Testing">
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0"/>
+    <PackageVersion Include="AwesomeAssertions.Analyzers" Version="9.0.8"/>
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.0"/>
+  </ItemGroup>
 
 </Project>

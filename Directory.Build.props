@@ -31,9 +31,9 @@
   </PropertyGroup>
 
   <!--
-    This repo's own projects use Microsoft.NET.Sdk directly, not ANcpLua.NET.Sdk, so the SDK's
-    Common.props does not run. They import the shared rule set from its source, the way a repository
-    without the SDK gets it from the package (docs/specs/shared-rule-set.md).
+    This repository builds the SDK, so it cannot name the SDK in an Sdk element: its projects would need
+    the package before it exists. They import the shared rule set from its source instead
+    (docs/specs/shared-rule-set.md).
   -->
   <PropertyGroup>
     <EnableEditorConfigDogfooding Condition="'$(EnableEditorConfigDogfooding)' == ''">true</EnableEditorConfigDogfooding>
