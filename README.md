@@ -69,7 +69,13 @@ as it would without the SDK.
 | `AnalysisLevel`, `AnalysisMode` | `latest`, `None` | the rule set, below |
 
 Each property above the rule set's applies only while it is empty, so a project or the rest of
-`Directory.Build.props` can set its own value. The build stops with a `POLICY:` error
+`Directory.Build.props` can set its own value.
+
+A target that restores another project from inside a build (an `MSBuild` task that calls `Restore` with
+`MSBuildIsRestoring=true`, as nami does for generated test fixtures) inherits the static-graph restore.
+On 2026-12-11 such a nested restore wrote no `project.assets.json` inside a solution build, and the next
+step failed with NETSDK1004. Pass `RestoreUseStaticGraphEvaluation=false` in that call's `Properties`
+(nami `tests/GeneratedFixtures.targets`, commit 7d30ac9); the repository's own projects keep the default. The build stops with a `POLICY:` error
 on a .NET SDK older than 11.0.100 and on a `Microsoft.NET.Test.Sdk` reference in a project with
 `UseMicrosoftTestingPlatform` set to `true`.
 
