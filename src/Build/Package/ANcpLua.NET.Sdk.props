@@ -1,9 +1,15 @@
 <Project>
   <!--
-    NuGet imports this file for a project that references ANcpLua.NET.Sdk as a package
-    (PackageReference or GlobalPackageReference) instead of using it as its MSBuild SDK. Such a project
-    gets the shared rule set and nothing else: no defaults, no injected analyzers, no build checks.
-    A project that uses the SDK has the rule set already; the condition keeps it from loading twice.
+    NuGet imports this file, packed as build/ and buildTransitive/ANcpLua.NET.Sdk.props, only for a project
+    that references ANcpLua.NET.Sdk as a package (PackageReference or GlobalPackageReference). Until 5.1 that
+    reference brought the shared rule set; since 6.0 the SDK comes in through
+    <Sdk Name="ANcpLua.NET.Sdk" /> alone, and a reference would build without the rule set and without a
+    word: a Release library with an unused private member failed with IDE0051 on 5.1.25 and built clean on
+    6.0 (review of 2026-12-11). Renovate merges ANcpLua.* majors on green CI, so the build fails here
+    instead. The Sdk element does not import this file.
   -->
-  <Import Project="$(MSBuildThisFileDirectory)../Config/Rules.props" Condition="'$(ANcpLuaRulesImported)' != 'true'" />
+  <Target Name="_ANcpLuaSdkIsNoPackage" BeforeTargets="Build">
+    <Error Code="ANCPSDK004"
+           Text="ANcpLua.NET.Sdk 6 is an MSBuild SDK, not a package: this reference no longer brings the rule set. Remove the PackageReference or GlobalPackageReference to ANcpLua.NET.Sdk, put &lt;Sdk Name='ANcpLua.NET.Sdk' /&gt; in the root Directory.Build.props and pin the version under msbuild-sdks in global.json (README of ANcpLua.NET.Sdk, 'Moving to 6.0')." />
+  </Target>
 </Project>

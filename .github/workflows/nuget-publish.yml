@@ -4,10 +4,10 @@ name: publish
 # published when the diff since the last release reaches a package. VERSION holds MAJOR.MINOR; the
 # patch is the number of commits since VERSION last changed, so each commit has one version and a
 # re-run publishes that same version.
-# A pull request runs everything except publish. Generated files that lag their inputs (a version bump
-# in Version.props changes them) are regenerated before packing, and on main the publish job commits
-# them, so a Renovate bump needs no agent. The file keeps its name: nuget.org's trusted publishing
-# policy names it.
+# A pull request runs everything except publish. Generated files that lag their inputs (a new .NET SDK in
+# global.json changes the analyzer rules they list) are regenerated before packing, and on main the
+# publish job commits them, so a bump needs no agent. The file keeps its name: nuget.org's trusted
+# publishing policy names it.
 
 on:
   push:
@@ -44,9 +44,8 @@ jobs:
       - name: Generated files
         id: generated
         run: |
-          dotnet run --project tools/SdkGenerator
           dotnet run --project tools/ConfigFilesGenerator
-          git add -A src/Config src/Sdk
+          git add -A src/Config
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -233,7 +232,7 @@ jobs:
               target=$(git rev-parse origin/main)
             else
               git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-                commit -q -m "Regenerate generated files for $VERSION" -m "The publish run for $GITHUB_SHA packed these files; SdkGenerator and ConfigFilesGenerator wrote them from the inputs of that commit."
+                commit -q -m "Regenerate generated files for $VERSION" -m "The publish run for $GITHUB_SHA packed these files; ConfigFilesGenerator wrote them from the inputs of that commit."
               if git push -q origin HEAD:refs/heads/main; then
                 target=$(git rev-parse HEAD)
               else

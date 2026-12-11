@@ -4,80 +4,80 @@
 
 # ANcpLua.NET.Sdk
 
-Opinionated MSBuild SDK for .NET projects.
+An additional MSBuild SDK for C# projects: build and restore defaults, the language conventions of
+the ANcpLua repositories, the shared rule set for the compiler, the .NET analyzers and Rider, and two
+build checks. Every project keeps `Microsoft.NET.Sdk`
+or `Microsoft.NET.Sdk.Web`; a repository names ANcpLua.NET.Sdk once, in its root
+`Directory.Build.props`. The SDK adds no package to a project and defines no version variables.
 
-## Quick Start
+## Quick start
 
-`global.json`:
+`global.json` pins the version:
 
 ```json
 {
   "sdk": {
-    "version": "11.0.100",
+    "version": "11.0.101",
     "rollForward": "latestFeature"
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "5.0.0",
-    "ANcpLua.NET.Sdk.Web": "5.0.0",
-    "ANcpLua.NET.Sdk.Test": "5.0.0"
-  },
-  "test": {
-    "runner": "Microsoft.Testing.Platform"
+    "ANcpLua.NET.Sdk": "6.0.0"
   }
 }
 ```
 
-The `test` entry makes `dotnet test` run the test projects on Microsoft.Testing.Platform, which the
-xUnit v3 setup of `ANcpLua.NET.Sdk.Test` uses. Without it, `dotnet test` stops with "Testing with VSTest
-target is no longer supported by Microsoft.Testing.Platform on .NET 10 SDK and later".
-
-Requires .NET SDK 11.0.100 or later. On an older SDK (for example when `global.json` doesn't pin
-`sdk.version`), a project that declares no target framework gets the SDK's `net11.0` default, so restore
-stops with `NETSDK1045` (the SDK can't target .NET 11.0) before the SDK's own check runs. A project that
-targets an older framework, such as `net10.0`, gets past restore and stops with
-`POLICY: .NET SDK 11.0.100+ required`.
+`Directory.Build.props` at the repository root names the SDK:
 
 ```xml
-<!-- Library -->
-<Project Sdk="ANcpLua.NET.Sdk"></Project>
-
-<!-- Console app or worker service: without OutputType Exe the project builds as a library,
-     and top-level statements fail with CS8805 -->
-<Project Sdk="ANcpLua.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-  </PropertyGroup>
-</Project>
-
-<!-- Web API -->
-<Project Sdk="ANcpLua.NET.Sdk.Web"></Project>
-
-<!-- Test (the SDK sets OutputType Exe) -->
-<Project Sdk="ANcpLua.NET.Sdk.Test"></Project>
-```
-
-### Central Package Management is mandatory
-
-All variants force `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` (and the
-enforcement target errors if a consumer overrides it). Every consuming repo must ship a
-`Directory.Packages.props` at or above the consumer's directory — even an empty one suffices:
-
-```xml
-<!-- Directory.Packages.props -->
 <Project>
+  <Sdk Name="ANcpLua.NET.Sdk" />
+</Project>
+```
+
+The projects stay on Microsoft's SDKs:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 </Project>
 ```
 
-Without it, restore fails with `NU1015: The following PackageReference item(s) do not have a version
-specified` on the packages the SDK injects as `GlobalPackageReference`, which only resolves through CPM
-(`src/Build/Common/GlobalPackages.props`): `ANcpLua.Analyzers` and
-`Microsoft.CodeAnalysis.BannedApiAnalyzers` in every project, `Microsoft.Sbom.Targets` in packable
-projects (unless `GenerateSBOM` is `false`), and `AwesomeAssertions.Analyzers` in test projects.
+MSBuild imports the SDK's `Sdk.props` at the top of `Directory.Build.props` and its `Sdk.targets` at
+the bottom, so a project file and the rest of `Directory.Build.props` come after it and can change
+what it sets. The element belongs in `Directory.Build.props`, not in a project file: there
+Microsoft.NET.Sdk's props come first and have already set `TreatWarningsAsErrors` to `false`, so the
+SDK's CI and Release value never applies, and an element in both places gives MSB4011 (imported twice). An `Sdk` element takes no condition, so it also reaches projects that are not C#, such as
+a JavaScript `.esproj`; everything below applies to `.csproj` projects only, and an `.esproj` evaluates
+as it would without the SDK.
 
-## The rule set, with or without the SDK
+| Set by the SDK | Value | Why |
+| --- | --- | --- |
+| `RestoreEnableAnalyzerAssets` | `true` | `project.assets.json` lists the analyzers each package brings |
+| `RestoreUseStaticGraphEvaluation` | `true` | restore evaluates projects without running their targets |
+| `RestoreSerializeGlobalProperties` | `true` | |
+| `Deterministic` | `true` | reproducible builds |
+| `ContinuousIntegrationBuild` | `true` on a build service (`CI`, `GITHUB_ACTIONS`, `TF_BUILD` and others) | |
+| `Features` | `strict` | compiler checks that are off by default, such as CS7023 |
+| `ReportAnalyzer` | `true` | analyzer timings in the binary log |
+| `LangVersion` | `latest` | also in `netstandard2.0` projects, which would otherwise compile as C# 7.3 |
+| `Nullable`, `ImplicitUsings` | `enable` | |
+| `GenerateDocumentationFile` | `true` | the rule set turns the documentation warnings off |
+| `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` in CI and in `-c Release` | a Debug build on a laptop keeps warnings as warnings |
+| `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` | `true` | the rule set, below |
+| `AnalysisLevel`, `AnalysisMode` | `latest`, `None` | the rule set, below |
+
+Each property above the rule set's applies only while it is empty, so a project or the rest of
+`Directory.Build.props` can set its own value. The build stops with a `POLICY:` error
+on a .NET SDK older than 11.0.100 and on a `Microsoft.NET.Test.Sdk` reference in a project with
+`UseMicrosoftTestingPlatform` set to `true`.
+
+The `ANcpLua.NET.Sdk.Templates` package scaffolds a solution in this shape:
+`dotnet new install ANcpLua.NET.Sdk.Templates`, then `dotnet new ancplua-app`, `ancplua-lib` or
+`ancplua-web`.
+
+## The rule set
 
 `src/Config/Rules.props` and the `.editorconfig` files beside it decide what the compiler, the .NET
 analyzers and Rider (`jb inspectcode`) report as a warning. A rule is on, with the text edit that
@@ -87,83 +87,125 @@ formatting, API-design conventions and other cosmetic or house-style rules are o
 reports a concern, Rider's inspection for it is off. [docs/specs/shared-rule-set.md](docs/specs/shared-rule-set.md)
 has the curation and the measurements.
 
-Projects on this SDK have the set. A repository that does not use the SDK gets the set, and nothing
-else of the SDK, by referencing the package (4.2.1 or later):
+An analyzer package a repository adds itself, such as ANcpLua.Analyzers, xunit.analyzers or
+AwesomeAssertions.Analyzers, keeps the states its authors gave its rules. To deviate from the set, set
+the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set in the build and
+in Rider.
 
-```xml
-<!-- Directory.Packages.props -->
-<ItemGroup>
-  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.1" />
-</ItemGroup>
-```
+## Moving to 6.0
 
-To deviate, set the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set
-in the build and in Rider.
+Until 5.1 the SDK lived two ways. Three repositories used it as their projects' SDK
+(`Sdk="ANcpLua.NET.Sdk[.Web|.Test]"`) and got defaults, injected packages and the version variables
+of `Version.props`; six referenced it as a package and got the rule set only, so a default such as
+`RestoreEnableAnalyzerAssets` (5.1.25) never reached them. Packages the SDK injected did not appear in
+a repository's own files, so `ref outdated` and the update bots did not see them. 6.0 has one model,
+the one in "Quick start", and moves everything that is not a project-neutral default into the
+repository that relies on it.
 
-## Moving to 5.0
+Gone in 6.0: the packages `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test`; the package mode (a
+`PackageReference` or `GlobalPackageReference` to the SDK now fails the build with ANCPSDK004 instead
+of bringing the rule set);
+`Build/Common/Version.props` and its variables; every injected package (ANcpLua.Analyzers,
+Microsoft.CodeAnalysis.BannedApiAnalyzers with `BannedSymbols.txt`, Microsoft.Sbom.Targets,
+AwesomeAssertions and its analyzers, xunit.v3.mtp-v2, the Microsoft.Testing.Extensions packages,
+GitHubActionsTestLogger, Microsoft.CodeAnalysis.CSharp for analyzer and generator projects); and the
+settings listed in step 4. The checks for PolySharp, FluentAssertions,
+`DisableTransitiveProjectReferences` and central package management are gone too.
 
-5.0 removes the npm restore that the SDK could run before a NuGet restore: `Build/Common/Npm.targets`
-with the targets `NpmRestore` and `NpmInstall`, the `NpmPackageFile` item and the properties
-`EnableDefaultNpmPackageFile`, `NpmRestoreLockedMode` and `NpmCacheDirectory`. It was opt-in and came
-with the SDK's first commit; no repository in the ANcpLua organization had opted in (GitHub code
-search, 2026-12-10), and 24 of its 30 tests failed on a machine without npm.
+1. **global.json.** Under `msbuild-sdks`, keep one entry, `"ANcpLua.NET.Sdk": "6.0.0"`, and remove
+   `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test`. A repository that referenced the SDK as a package
+   adds the entry. Anything that reads those entries (a script, a `Version.props` regex) follows.
+2. **Directory.Build.props.** Put `<Sdk Name="ANcpLua.NET.Sdk" />` first in the root file, and create
+   the file if there is none. Remove a `PackageReference` or `GlobalPackageReference` to
+   `ANcpLua.NET.Sdk` and the `.esproj` condition it carried: on 6.0 the reference fails the build with
+   ANCPSDK004, because it would otherwise build without the rule set and without a word (a
+   `Version.props` pin under a Renovate comment moves to 6.0 on its own). A nested `Directory.Build.props` that
+   does not import the root one does not get the SDK; import the parent or repeat the element there.
+3. **Project files.** `Sdk="ANcpLua.NET.Sdk"` becomes `Sdk="Microsoft.NET.Sdk"`, `ANcpLua.NET.Sdk.Web`
+   becomes `Microsoft.NET.Sdk.Web`, and `ANcpLua.NET.Sdk.Test` becomes `Microsoft.NET.Sdk` with
+   `<OutputType>Exe</OutputType>`, `<IsTestProject>true</IsTestProject>`, `<IsPackable>false</IsPackable>`
+   and `<UseMicrosoftTestingPlatform>true</UseMicrosoftTestingPlatform>`. 5.x's test targets set the last
+   one, and nothing else does; the SDK's check against `Microsoft.NET.Test.Sdk` applies only where it is
+   `true`. A project that still names `ANcpLua.NET.Sdk` as its SDK
+   fails with ANCPSDK003, which names this section.
+4. **Settings 5.x made that 6.0 leaves to the repository.** The SDK still sets `LangVersion`,
+   `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile` and warnings as errors in CI and Release.
+   Add to the root `Directory.Build.props`, after the `Sdk` element, only what the repository relied on
+   of the rest; the global usings were the common case:
 
-A project that never set `EnableDefaultNpmPackageFile` and declares no `NpmPackageFile` item changes
-nothing but the version number. For a project that opted in, nothing restores `node_modules` any
-more, and the SDK does not report that the property or the item is ignored. Give that project a
-target of its own, with the package manager it uses:
+   ```xml
+   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+     <Using Include="System.Diagnostics.CodeAnalysis" />
+     <Using Include="System.Globalization" />
+     <Using Include="System.Text" />
+   </ItemGroup>
+   ```
 
-```xml
-<Target Name="RestoreJsPackages" BeforeTargets="Restore;CollectPackageReferences"
-        Inputs="package.json" Outputs="node_modules/.install-stamp">
-  <Exec Command="bun install" />
-  <Touch Files="node_modules/.install-stamp" AlwaysCreate="true" />
-</Target>
-```
+   5.x also set, and 6.0 no longer sets: `AllowUnsafeBlocks`; `TargetFramework` `net11.0` for a
+   project that named none (name it in the project); `ManagePackageVersionsCentrally` and
+   `CentralPackageTransitivePinningEnabled` (put them in `Directory.Packages.props`); `NuGetAudit` with
+   mode `all` and level `low`, and `NU1900` to `NU1904` as errors in CI and Release (warnings as errors
+   covers them unless a project turns that off); `RollForward` `LatestMajor` and `PackAsTool` for
+   executables; `EnforceExtendedAnalyzerRules` for projects named `*Analyzer*` or `*Generator*`; and for
+   packages `DebugType`, `IncludeSymbols` with `snupkg`, `EmbedAllSources`, `EmbedUntrackedSources`,
+   `PublishRepositoryUrl`, `EnablePackageValidation`, the README and LICENSE files, `Authors`, `Company`
+   and `PackageLicenseExpression` for projects named `ANcpLua*`, an SBOM in CI, and on GitHub Actions a
+   version from the tag or `-build-<sha>` and the container registry settings of web projects.
+5. **Directory.Packages.props.** A `$(…Version)` variable that came from the SDK's `Version.props` is
+   empty now; write the version instead. The values in 5.1.28, the last 5.x release, were `RoslynVersion` and
+   `RoslynAnalyzersVersion` 5.12.0, `DotNetRuntimeVersion` and `MicrosoftExtensionsVersion` 11.0.1,
+   `AwesomeAssertionsVersion` 9.6.0, `AwesomeAssertionsAnalyzersVersion` 9.0.8, `XunitV3Version` 4.0.4,
+   `MTPExtensionsVersion` 2.5.3, `GitHubActionsLoggerMTPVersion` 3.0.6, `ANcpLuaAnalyzersVersion` 3.2.0,
+   `BasicReferenceAssembliesVersion` 1.8.15, `BannedApiAnalyzersVersion` 5.6.0, `SbomTargetsVersion`
+   4.1.13 and `NuGetVersion` 8.0.1. Then declare the packages the SDK injected, where they were used:
 
-The target runs on `dotnet restore` and `dotnet build`, for the project and for a solution that
-contains it, and the stamp file keeps it from running again until `package.json` changes (checked
-2026-12-10 with bun 1.4.5 on .NET SDK 11.0.101). With npm the command is `npm install`, or `npm ci`
-where the lock file must stay as committed.
+   ```xml
+   <ItemGroup>
+     <!-- every C# project; the condition keeps a JavaScript .esproj out of it (NU1012) -->
+     <GlobalPackageReference Include="ANcpLua.Analyzers" Version="3.2.0"
+                             Condition="'$(MSBuildProjectExtension)' == '.csproj'" />
+     <!-- test projects -->
+     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
+     <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
+     <PackageVersion Include="AwesomeAssertions.Analyzers" Version="9.0.8" />
+     <!-- where CI passes report-github to the test run -->
+     <PackageVersion Include="GitHubActionsTestLogger" Version="3.0.6" />
+     <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
+     <!-- analyzer and source generator projects -->
+     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+   </ItemGroup>
+   ```
 
-## Moving to 4.0
+   A test project references `xunit.v3.mtp-v2`, `AwesomeAssertions` and `AwesomeAssertions.Analyzers`
+   (`PrivateAssets="all"`), adds `<Using Include="Xunit" />` and `<Using Include="AwesomeAssertions" />`,
+   and sets `<TestingPlatformCommandLineArguments>--report-xunit-trx</TestingPlatformCommandLineArguments>`
+   where CI reads the TRX file. An analyzer or generator project references `Microsoft.CodeAnalysis.CSharp`
+   with `PrivateAssets="all"` and sets `EnforceExtendedAnalyzerRules`. ANcpLua.Analyzers itself cannot
+   reference its own package; its projects build it. To keep the banned APIs, reference
+   `Microsoft.CodeAnalysis.BannedApiAnalyzers` and add the repository's own `BannedSymbols.txt` as an
+   `AdditionalFiles` item (5.1.28's list is in that package's `Config/BannedSymbols.txt`). The
+   ANcpLua.Analyzers rules AL1600 to AL1602 look for `Directory.Packages.props`, `Directory.Build.props`
+   and `Version.props` among a project's `AdditionalFiles`, which 5.x added and 6.0 does not.
+6. **Check.** `dotnet msbuild <project> -getProperty:AnalysisMode` prints `None` for a project the SDK
+   reaches. Then run the repository's gate with `-c Release`. A repository that referenced the SDK as a
+   package gets the defaults and the language conventions for the first time where it did not set them
+   itself: `Nullable` can report nullable warnings, `ImplicitUsings` can make a type name ambiguous,
+   `Features` `strict` can report compiler warnings that were silent before (such as CS7023), and
+   warnings fail CI and Release builds.
 
-4.0 moves the version truth to .NET 11: .NET SDK 11.0.100, Roslyn 5.12.0, ANcpLua.Analyzers 3.0.0,
-the 11.0 runtime and ASP.NET Core packages (`DotNetRuntimeVersion` 11.0.0), Microsoft.Extensions 11.0.1,
-Basic.Reference.Assemblies 1.8.15, and a `net11.0` default for projects that declare no target framework.
-ANcpLua.Analyzers 3.0.0 is compiled against Roslyn 5.12, so an older compiler reports CS9057 and runs
-none of its rules — that is why the SDK now requires SDK 11.
-
-Renovate opens one `dotnet-11` PR per consumer that moves `sdk.version` and the `msbuild-sdks` entries
-together. Finish that PR on its branch:
-
-1. **Target framework.** Change `net10.0` to `net11.0` (keep `netstandard2.0` for analyzers and
-   generators). Packages pinned to `$(AspNetCoreVersion)` or `$(DotNetRuntimeVersion)` are 11.0 now and
-   restore only for `net11.0` (NU1202 otherwise). `net11.0` defaults to C# 15; don't add `LangVersion`.
-2. **Other .NET 10 pins.** A `mise.toml` `dotnet` line, `dotnet-version`/container images in CI and
-   Dockerfiles (`mcr.microsoft.com/dotnet/*:10.0` to `11.0`).
-3. **Local overrides.** In a repo-local `Version.props`, delete entries that are now equal to or below
-   the SDK's values.
-4. **New findings.** Build with `-c Release` (warnings are errors there). The usual ones:
-   - `IDE0028`: collection initializers with constructor arguments become C# 15 collection expression
-     arguments: `new HashSet<string>(StringComparer.Ordinal) { "a" }` becomes
-     `[with(StringComparer.Ordinal), "a"]`. A `Dictionary` takes `with(...)` only with no elements
-     (`CS9215` otherwise), so fill it after creating it. `dotnet format style --diagnostics IDE0028`
-     applies the fix.
-   - CA rules are on or off one by one (see `src/Config/Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` and "The rule set" above); a rule that a later SDK adds stays off until it is decided.
-   - Analyzer or generator projects that compile against Roslyn 5.12 get `ITypeSymbol.IsUnion`,
-     `IsClosed`, `GetClosedDerivedTypeInfo` and `UnionCaseTypes` as stable APIs; drop
-     `RSEXPERIMENTAL006` suppressions and `LanguageVersion.Preview` workarounds for C# 15.
-
-## Documentation
-
-- **[ANcpLua.Analyzers rules](https://github.com/ANcpLua/ANcpLua.Analyzers/blob/main/README.md#rules)** — the SDK injects the ANcpLua.Analyzers version that `ANcpLuaAnalyzersVersion` in `src/Build/Common/Version.props` names; Renovate raises it when a new version is on nuget.org. Its README lists the rules of each release.
-- **[Per-rule editorconfig profile](src/Config/Analyzer.ANcpLua.Analyzers.editorconfig)** — each AL rule on, with its fix, or off, with its reason, as that ANcpLua.Analyzers version ships them (3.2.0 and later); consumers override individual rules via the standard `dotnet_diagnostic.{ID}.severity = …` form.
+   `GenerateDocumentationFile` needs a decision in such a repository; none of nami, dotcov,
+   ancplua-fprog, ancplua-task-engine and csharp15 sets it (2026-12-11). With documentation files on,
+   the compiler checks every XML comment and reports a malformed one as CS1570 or a `param` tag without
+   its parameter as CS1572 (one bad comment gave four CS1570 and two CS1572 in the review of
+   2026-12-11; 5.1.25 reported none). Those stay warnings in the rule set, so they fail CI and Release
+   builds. Either fix the comments, or set `<GenerateDocumentationFile>false</GenerateDocumentationFile>`
+   in `Directory.Build.props` after the `Sdk` element.
 
 ## Related
 
-- [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers) — Custom Roslyn analyzers (auto-injected)
-- [ANcpLua.Roslyn.Utilities](https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities) — Source generator utilities
+- [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers) — Roslyn analyzers; a repository
+  references the package itself. Its README lists the rules of each release.
+- [ANcpLua.Roslyn.Utilities](https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities) — source generator utilities
 
 ---
 

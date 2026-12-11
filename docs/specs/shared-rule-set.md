@@ -14,8 +14,8 @@ includes it, and what was measured.
 ## Goal
 
 A coding agent that fixes every warning the build and Rider report for a repository, and runs both
-again, sees nothing new; and the repository gets that with one package reference, with or without
-the rest of ANcpLua.NET.Sdk.
+again, sees nothing new; and the repository gets that with one line, the ANcpLua.NET.Sdk `Sdk` element
+in its `Directory.Build.props` (since 6.0, 2026-12-11; a package reference until 5.1).
 
 Requested by the owner on 2026-12-09 (PRD goals G2 and G3, requirement R8).
 
@@ -29,8 +29,6 @@ Terms used below:
 - **`ref warnings`**: the RefTrace command the PRD plans, which runs the build and jb and joins
   their findings.
 - **nami, ancplua-fprog**: two public repositories of the same owner, used here for measurements.
-- **Variant overlays**: `ANcpLua.NET.Sdk.Web.editorconfig` and `ANcpLua.NET.Sdk.SingleFileApp.editorconfig`,
-  which the SDK adds for web projects and file-based programs.
 
 ## Out of scope
 
@@ -46,9 +44,12 @@ Terms used below:
 - The rules of analyzer packages that a repository adds itself: xunit.analyzers, MSTest.Analyzers,
   AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.Analyzers,
   Microsoft.VisualStudio.Threading.Analyzers, ANcpLua.Analyzers and ANcpLua.Fprog.Analyzers. They
-  fire only where the package is referenced, and their authors decide them. A package that ships its
-  rules in the two states of this set owns them, and the SDK copies them (ANcpLua.Analyzers from 3.2.0,
-  Q2); the other files `Analyzer.<package>.editorconfig` in `src/Config` keep the severities they had.
+  fire only where the package is referenced, and their authors decide them; ANcpLua.Analyzers from 3.2.0
+  gives each rule one of the two states of this set as its default (Q2). Until 5.1 the SDK shipped a file
+  `Analyzer.<package>.editorconfig` for each package it injected, and each line of those files equalled
+  the package's default (checked 2026-12-11 for ANcpLua.Analyzers 3.2.0, xunit.analyzers,
+  AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.BannedApiAnalyzers and System.ClientModel), so 6.0,
+  which injects no package, dropped them without a change of state.
 - Unity and Unreal inspections, and languages other than C#.
 - The second half of G2, the same findings on a laptop and in CI for one commit. The set removes the
   one cause it had here (code-style rules that ran only in CI and Release builds), but no
@@ -92,8 +93,8 @@ What held before this change, and what the probes for it showed. Commits are of 
 
 ### What the set is
 
-`src/Config/Rules.props` is the entry. It sets four properties and adds every
-`src/Config/*.editorconfig` file except the SDK's variant overlays as a global AnalyzerConfig file.
+`src/Config/Rules.props` is the entry. For a `.csproj` project it sets four properties and adds every
+`src/Config/*.editorconfig` file as a global AnalyzerConfig file.
 
 | Property | Value | Why |
 | --- | --- | --- |
@@ -109,8 +110,7 @@ What held before this change, and what the probes for it showed. Commits are of 
 | `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` | 327 CA rules | the generator, decisions by hand |
 | `Rider.editorconfig` | 341 Rider inspections | hand |
 | `CodingStyle.editorconfig`, `NamingConvention.editorconfig` | style preferences that cleanup applies; they report nothing | hand |
-| `Analyzer.ANcpLua.Analyzers.editorconfig` | the AL rules, in the states the package ships | the generator, from `buildTransitive/editorconfig/Default.editorconfig` of the version `Version.props` pins |
-| `Analyzer.<package>.editorconfig` | rules of the other analyzer packages (out of scope above) | the generator |
+| `Analyzer.Microsoft.CodeAnalysis.Analyzers.editorconfig` | the RS rules of the Roslyn SDK analyzers, at their defaults (out of scope above) | the generator |
 
 A rule has two states. On is `warning` or `error` with a `# Fix:` line that names the text edit.
 Off is `none` with an `# Off:` line that names the reason. There is no `suggestion`: a finding that
@@ -237,44 +237,39 @@ error by default, not counting its copies of compiler warnings).
 
 ### How a repository includes the set
 
-A project that uses ANcpLua.NET.Sdk as its MSBuild SDK has the set: `Common.props` imports
-`Rules.props`.
-
-A repository without the SDK references the package. NuGet then imports
-`build/ANcpLua.NET.Sdk.props`, which imports `Rules.props` and nothing else: no defaults, no
-injected analyzers, no banned symbols, no build checks. With central package management the
-reference goes into `Directory.Packages.props`:
+Since 6.0 one way: the repository names ANcpLua.NET.Sdk in its root `Directory.Build.props` and pins
+the version in `global.json`:
 
 ```xml
-<ItemGroup>
-  <GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="4.2.1" />
-</ItemGroup>
+<Project>
+  <Sdk Name="ANcpLua.NET.Sdk" />
+</Project>
 ```
 
-Without central package management the same line is a
-`<PackageReference Include="ANcpLua.NET.Sdk" Version="4.2.1" PrivateAssets="all" />` in
-`Directory.Build.props`. The package's properties are set after `Directory.Build.props` and before
-the project file, so a project file can still change them. 4.2.1 is the first published version with
-the set.
-
-A `GlobalPackageReference` reaches every project that imports `Directory.Packages.props`, not only
-the C# ones. On nami (2026-12-10, RefTrace's WP3) the JavaScript project `nami.mcp.esproj` then
-failed its restore with NU1012, "Platform version is not present for one or more target frameworks"
-(learn.microsoft.com/nuget/reference/errors-and-warnings/nu1012), and restored again once the
-reference carried a condition:
-
-```xml
-<GlobalPackageReference Include="ANcpLua.NET.Sdk" Version="5.0.0"
-                        Condition="'$(MSBuildProjectExtension)' != '.esproj'" />
+```json
+"msbuild-sdks": { "ANcpLua.NET.Sdk": "6.0.0" }
 ```
 
-A repository with other project types that are not C# leaves them out the same way; the set has
-nothing to say about them.
+MSBuild imports the SDK's `Sdk.props` at the top of that file; it imports the build defaults and
+language conventions of `Build/Common/Common.props` and `Rules.props`. Both come before the project file, so a project can
+still change what they set. The projects keep `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web`.
 
-The package is the SDK's own, used two ways, instead of a fifth package. The publish workflow pushes
-four package ids through a trusted-publishing login; whether that policy accepts a new id is not
-known here, and the workflow's push loop ends with the last push's exit code, so a refused fifth id
-could have gone unnoticed.
+An `Sdk` element takes no condition and reaches every project under the file, not only the C# ones.
+Until 5.1 a repository without the SDK referenced the package with a `GlobalPackageReference`, and on
+nami (2026-12-10, RefTrace's WP3) the JavaScript project `nami.mcp.esproj` then failed its restore with
+NU1012, "Platform version is not present for one or more target frameworks"
+(learn.microsoft.com/nuget/reference/errors-and-warnings/nu1012), until the reference carried a
+condition on `.esproj`. So every group in `Rules.props` and `Common.props` applies to `.csproj` projects
+only, and `SdkTests.EsProj_UnderTheSameDirectoryBuildProps_GetsNoCSharpSettingAndRestores` checks that
+an `.esproj` restores and evaluates as it does without the SDK.
+
+Until 5.1 the set reached a repository two ways: as part of the SDK for projects on
+`Sdk="ANcpLua.NET.Sdk"`, and alone through a package reference, whose `build/ANcpLua.NET.Sdk.props`
+imported `Rules.props`. The second way gave a repository the set without the SDK's defaults and
+injected packages; 6.0 keeps the first way and drops what made the second necessary. A package
+reference to 6.0 would build without the set and without a word, so the package's
+`build/ANcpLua.NET.Sdk.props` now fails the build with ANCPSDK004 and names the move
+(`SdkTests.Build_WhenAProjectReferencesTheSdkAsAPackage_FailsAndNamesTheMove`).
 
 What the repository then removes: keys in its own `.editorconfig` and `.globalconfig` that the set
 decides the same way. What it keeps: its deviations.
@@ -320,11 +315,8 @@ jb 2026.3.1's answer unchanged (A8), so a Rider deviation goes in the `.editorco
   `# Off: Not curated yet`: `tools/ConfigFilesGenerator` writes it so, and `AnalysisMode` `None` is
   meant to keep it off before the generator has run (not observed yet: no SDK has added a rule since).
   Deciding it means replacing that line with a fix or a reason.
-- An AL rule's state changes in ANcpLua.Analyzers (its `RuleStateCatalog`), not here. The generator
-  copies the states of the version `Version.props` pins, so raising that version brings the package's
-  changes: a rule the package deletes drops out of the file, and a rule its file does not decide is
-  written as `none` with an `# Off:` line that names the package. `PackageRuleStatesTests` covers
-  both cases.
+- An AL rule's state changes in ANcpLua.Analyzers (its `RuleStateCatalog`, which sets each rule's
+  default), not here. A repository gets the states of the ANcpLua.Analyzers version it pins itself.
 - After raising jb, refresh the inspection list with the new jb on the `PATH` (this repository pins
   none) and run `dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
   --filter-class "*RuleSetTests"`. A1's test names every inspection that the new jb reports as a
@@ -364,9 +356,9 @@ When a rule of the set is on, then a `# Fix:` line above it names the text edit;
 `# Off:` line names the reason. No rule has a third state.
 
 **Proof:** `RuleSetTests.CuratedFiles_NameAFixForEachRuleThatIsOnAndAReasonForEachThatIsOff` passes
-over `Rider.editorconfig`, `Global.editorconfig`, `Compiler.editorconfig`,
-`Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` and, from ANcpLua.Analyzers 3.2.0 on
-(2026-12-11), `Analyzer.ANcpLua.Analyzers.editorconfig`.
+over `Rider.editorconfig`, `Global.editorconfig`, `Compiler.editorconfig` and
+`Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig`. From 5.1.20 to 5.1.25 it also read
+`Analyzer.ANcpLua.Analyzers.editorconfig`, which 6.0 dropped (Out of scope).
 
 ### A3
 
@@ -377,22 +369,24 @@ depends on `global_level`.
 
 ### A4
 
-When a project on `Microsoft.NET.Sdk` references the package `ANcpLua.NET.Sdk` and is built in Debug
-without `CI`, then the build reports IDE0051 for an unused private member, `AnalysisMode` is `None`,
-and neither `ANcpLuaSdkName` nor `GenerateDocumentationFile` is set.
+When a project on `Microsoft.NET.Sdk` is under a `Directory.Build.props` with the ANcpLua.NET.Sdk
+`Sdk` element and is built in Debug without `CI`, then the build reports IDE0051 for an unused private
+member as a warning, `AnalysisMode` is `None`, `GenerateDocumentationFile` is `true`, and
+`TreatWarningsAsErrors` keeps Microsoft.NET.Sdk's `false`.
 
-**Proof:** `RuleSetTests.PackageReference_OnMicrosoftNetSdk_AppliesTheRuleSetAndNothingElse` passes. With the
-published package 4.2.1 from nuget.org (2026-12-10), a project on `Microsoft.NET.Sdk` whose one file
-has an unused `using`, a redundant qualifier, a redundant cast, a redundant `Math.Abs` and an unused
-private method got one warning from `dotnet build` and the same one from jb: IDE0051.
+**Proof:** `RuleSetTests.SdkElement_OnMicrosoftNetSdk_AppliesTheRuleSetInADebugBuildWithoutCi` passes
+(2026-12-11). With the published package 4.2.1 from nuget.org (2026-12-10), a project on
+`Microsoft.NET.Sdk` that referenced the package, whose one file had an unused `using`, a redundant
+qualifier, a redundant cast, a redundant `Math.Abs` and an unused private method, got one warning from
+`dotnet build` and the same one from jb: IDE0051.
 
 ### A5
 
-When a project uses the SDK and is built in Debug without `CI`, then the build reports the same
-IDE0051.
+When a project on `Microsoft.NET.Sdk.Web` is under the same `Directory.Build.props`, then it gets the
+same IDE0051 and the SDK's build defaults; and the code-style rules run in a Debug build.
 
-**Proof:** `RuleSetTests.Sdk_AppliesTheRuleSetInADebugBuildWithoutCi` and
-`Sdk110RootTests.Build_WhenRunInDebugWithLocalEditorConfig_EnforcesCodeStyle` pass.
+**Proof:** `RuleSetTests.SdkElement_OnMicrosoftNetSdkWeb_AppliesTheDefaultsAndTheRuleSet` and
+`SdkTests.Build_WhenRunInDebugWithLocalEditorConfig_EnforcesCodeStyle` pass.
 
 ### A6
 
@@ -503,8 +497,8 @@ C# source.
 ### A10
 
 When a project uses the SDK, which writes documentation files, then the build reports none of CS1591,
-CS1573 and CA1014 for code that has all three; and when the repository's own `.globalconfig` sets the
-three to `warning`, the build reports all three, because no `NoWarn` of the SDK wins over the key.
+CS1573 and CA1014 for code that has all three; and when the repository's own `.globalconfig` sets the three to `warning`, the
+build reports all three, because no `NoWarn` of the SDK wins over the key.
 
 **Proof:** `RuleSetTests.Sdk_TurnsTheDocumentationWarningsOffThroughTheSet` and
 `RuleSetTests.RepositoryGlobalConfig_TurnsTheDocumentationWarningsOn` pass; with the SDK's former
@@ -520,8 +514,8 @@ family", Compiler, measured each id.
 - **Q2** Do the analyzer packages get the same treatment, a fix line or a reason for each rule?
   Decided for ANcpLua.Analyzers on 2026-12-10: yes, and the package owns the states. Its 3.2.0
   (commit `d7b58e2`, 2026-12-11) puts 39 rules on and 46 off and ships them in
-  `buildTransitive/editorconfig/Default.editorconfig`, which the generator copies. Against the SDK's
-  file for 3.1.0, AL1700 went from `suggestion` to `warning`, 13 rules from `warning` to `none` and 33
-  from `suggestion` to `none`. ANcpLua.Fprog.Analyzers 0.17.0 ships no such file, and the SDK neither
-  injects nor references it, so `src/Config` has no file for it; once both change, the generator
-  copies its states the same way.
+  `buildTransitive/editorconfig/Default.editorconfig`. Against the SDK's file for 3.1.0, AL1700 went
+  from `suggestion` to `warning`, 13 rules from `warning` to `none` and 33 from `suggestion` to `none`.
+  Its rules' defaults carry the same states (each line of the SDK's copy equalled its rule's default,
+  checked 2026-12-11), so since 6.0 the package's defaults decide and `src/Config` has no file for it,
+  as for ANcpLua.Fprog.Analyzers.

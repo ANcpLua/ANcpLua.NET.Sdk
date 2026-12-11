@@ -5,9 +5,13 @@ working with code in this repository. Per-directory
 `CLAUDE.md` files also exist under `src/`, `tools/`, and `tests/` — read them when working
 in those areas.
 
-This is an **opinionated MSBuild SDK** (not an application): it ships standardized defaults,
-policy enforcement, and analyzer injection that consuming `.csproj`s opt into with
-`<Project Sdk="ANcpLua.NET.Sdk">`. The "code" is mostly `.props`/`.targets`/`.editorconfig`.
+This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11): a consumer keeps
+`Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web` in every project and names this SDK once, with
+`<Sdk Name="ANcpLua.NET.Sdk" />` in its root `Directory.Build.props`, the version pinned under
+`msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults and the
+language conventions 6.0 introduces for every consumer, imports the shared rule set and runs its build
+checks. It adds no package and defines no version variables. The
+"code" is mostly `.props`/`.editorconfig`.
 
 ## Framework conventions
 
@@ -19,47 +23,48 @@ This file documents conventions specific to *this* repo only.
 
 ## Packages produced
 
-| Package                  | Base SDK              | Purpose                                  |
-|--------------------------|-----------------------|------------------------------------------|
-| `ANcpLua.NET.Sdk`        | Microsoft.NET.Sdk     | Standard .NET libraries / apps           |
-| `ANcpLua.NET.Sdk.Web`    | Microsoft.NET.Sdk.Web | ASP.NET Core web projects                |
-| `ANcpLua.NET.Sdk.Test`   | Microsoft.NET.Sdk     | Test projects (xUnit v3 on MTP)          |
-| `ANcpLua.NET.Sdk.Templates` | —                  | `dotnet new` templates (not an MSBuild SDK) |
+| Package                     | Purpose |
+|-----------------------------|---------|
+| `ANcpLua.NET.Sdk`           | The SDK: `Sdk/Sdk.props`, `Sdk/Sdk.targets`, `Build/`, `Config/` |
+| `ANcpLua.NET.Sdk.Templates` | `dotnet new` templates in the 6.0 shape (not an MSBuild SDK) |
 
-The first three are consumed via `msbuild-sdks` in a consumer's `global.json`.
+`ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test` ended with 5.1; nothing packs them since 6.0. The
+package mode ended too: `build/` and `buildTransitive/ANcpLua.NET.Sdk.props`
+(`src/Build/Package/ANcpLua.NET.Sdk.props`) now fail the build with ANCPSDK004, because a reference
+would otherwise build without the rule set and without a word, and Renovate merges ANcpLua.* majors on
+green CI (ANcpLua.Roslyn.Utilities pins the SDK under a Renovate comment).
+`README.md` ("Moving to 6.0") lists what a consumer changes.
 
 ## How this repo builds itself (important)
 
-This repo **does not build with its own SDK** — that would be a bootstrap cycle. The repo's
-own projects use plain `Microsoft.NET.Sdk` and only *dogfood* the shipped editorconfigs:
-`Directory.Build.props` imports `src/Config/Rules.props`, the shared rule set (see
-`EnableEditorConfigDogfooding` and "Shared rule set" below). Consequence: **`dotnet build` does not exercise the SDK's
-import chain** — the test suite does, by packing the SDK and building throwaway sample
-projects against it (see Testing below).
+This repo **does not build with its own SDK**: its projects would need the package before it exists.
+They use plain `Microsoft.NET.Sdk` and *dogfood* the shared rule set: `Directory.Build.props` imports
+`src/Config/Rules.props` (`EnableEditorConfigDogfooding`). Consequence: **`dotnet build` does not
+exercise the SDK's import chain** — the test suite does, by packing the SDK and building throwaway
+consumer projects against it (see Testing below).
 
 ## Build / test / pack commands
 
 ```bash
-# Build the repo's own projects + tools (dogfoods editorconfigs, uses Microsoft.NET.Sdk)
+# Build the repo's own projects + the generator (dogfoods the rule set, uses Microsoft.NET.Sdk)
 dotnet build ANcpLua.NET.Sdk.slnx
 
 # Run the SDK behavior tests (xUnit v3 on Microsoft Testing Platform)
-dotnet test tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
+dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
 #   Filter (MTP syntax — see tests/ANcpLua.Sdk.Tests/CLAUDE.md):
-#     --filter-method "*BannedApi*"     --filter-class "*MtpDetectionTests"
+#     --filter-method "*EsProj*"     --filter-class "*RuleSetTests"
 
-# Pack all 4 NuGet packages to artifacts/ (stamps the version into Version.props first)
+# Pack both NuGet packages to artifacts/
 pwsh ./build.ps1 -Version <x.y.z>   # local pack only; CI computes the version (see "Releasing")
-#   build.ps1 writes that version into src/Build/Common/Version.props: `git checkout` the file after
 #   or a single package: dotnet pack src/ANcpLua.NET.Sdk.csproj -c Release -o artifacts
 
 # Regenerate GENERATED files after changing their inputs (do not hand-edit the outputs):
-dotnet run --project tools/SdkGenerator          # -> src/Sdk/<variant>/Sdk.props|targets
-dotnet run --project tools/ConfigFilesGenerator  # -> src/Config/Analyzer.*.editorconfig, BannedSymbols.*.txt
+dotnet run --project tools/ConfigFilesGenerator  # -> src/Config/Compiler.editorconfig, Analyzer.*.editorconfig
 ```
 
 `global.json` pins .NET SDK `11.0.101` (rollForward `latestFeature`, prerelease allowed) and
-sets the test runner to `Microsoft.Testing.Platform`.
+sets the test runner to `Microsoft.Testing.Platform`. Its `sdk.version` also decides the
+Microsoft.CodeAnalysis.NetAnalyzers version the generator reads and the .NET SDK the templates pin.
 
 ## Gate
 
@@ -75,65 +80,62 @@ dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj    # CI: 
 and runs Rider's inspections on it, both under the shared rule set the repository dogfoods, and fails
 on any warning or error of either engine. Fix each finding as a text edit; the spec says which rules
 are on and why. No project file of this repository has a `NoWarn`, so `ref warnings` hides nothing.
-On this Mac (2026-12-11) the `ref warnings` step took 22 to 42 s in three runs, one of them with an
-empty jb cache, and the tests 2 min 13 s for 229 tests.
+On this Mac (2026-12-11, 6.0 branch) the `ref warnings` step took 19 to 47 s and the tests 25 s to
+1 min 30 s for 52 to 56 tests, depending on what else ran.
 
 ## SDK import chain
 
-Per-variant entry points live in `src/Sdk/<variant>/{Sdk.props,Sdk.targets}` and are
-**generated** by `tools/SdkGenerator` — they are intentionally minimal; all real logic lives
-in `src/Build/`. `Sdk.props` wires the shared logic in via MSBuild's standard extension hooks
-rather than direct imports:
-
 ```
-src/Sdk/<variant>/Sdk.props
-  ├─ sets CustomBeforeDirectoryBuildProps += Build/Common/Common.props
-  ├─ sets BeforeMicrosoftNETSdkTargets    += Build/Common/Common.targets
-  ├─ Import Build/Common/Version.props          # version constants (source of truth)
-  ├─ Import Build/Common/GlobalPackages.props   # analyzer injection (GlobalPackageReference)
-  ├─ Import Microsoft.NET.Sdk[.Web] Sdk.props   # base SDK
-  ├─ Import Build/Enforcement/Enforcement.props # banned-package policy
-  └─ Import Build/Enforcement/DeterminismAndSourceLink.props
-
-Build/Common/Common.props   → imports ContinuousIntegrationBuild.props
-Build/Common/Common.targets → imports, in order:
-      SourceGenerators.targets
-      Tests.targets               (only when IsTestProject == true)
-      ../Enforcement/VersionEnforcement.targets   # ANCPSDK002: verifies Version.props was imported
+global.json  msbuild-sdks: "ANcpLua.NET.Sdk": "<version>"
+Directory.Build.props  <Sdk Name="ANcpLua.NET.Sdk" />
+  top    → src/Sdk/Sdk.props
+             ├─ Build/Common/Common.props        # build and restore defaults, language conventions, CI detection
+             └─ Config/Rules.props               # the shared rule set
+  bottom → src/Sdk/Sdk.targets
+             └─ Build/Enforcement/Enforcement.props   # the build checks (targets)
 ```
 
-The `Common.props`/`Common.targets` files run *because* the base Microsoft SDK honors the
-`CustomBeforeDirectoryBuildProps` / `BeforeMicrosoftNETSdkTargets` hooks — they are not
-imported directly by `Sdk.props`. (`Common.props` is imported directly only in the rarer
-"inner SDK" case where the project already imports `Microsoft.NET.Sdk`.)
-
-## Auto-detected properties
-
-| Property                    | Detection logic |
-|-----------------------------|-----------------|
-| `IsTestProject`             | `ANcpLuaSdkName == ANcpLua.NET.Sdk.Test` (`Common.props`); otherwise the project sets it, or a test package such as Microsoft.NET.Test.Sdk does. The SDK reads no test project from a name. |
-| `ANcpLuaSingleFileApp`      | `FileBasedProgram == true` (.NET 10+ `#:sdk` file-based program) |
-| `_IsSourceGeneratorProject` | `IsRoslynComponent == true` or `IsSourceGenerator == true`; or the lowercased project name contains `analyzer` or `generator`, unless `IsTestProject == true` or the name ends in `.Tests`/`.Test` (a generator's tests read files, which `EnforceExtendedAnalyzerRules` forbids; seen in ErrorOrX and ANcpLua.Analyzers, 2026-12-10) |
+MSBuild imports an `Sdk` element's `Sdk.props` at the top and its `Sdk.targets` at the bottom of the
+file that holds it, so both run before the project file. An `Sdk` element takes no `Condition` and
+reaches every project under that `Directory.Build.props`, also one that is not C#: nami's
+`nami.mcp.esproj` failed its restore with NU1012 when a C# setting reached it (2026-12-10). So every
+`PropertyGroup`, `ItemGroup` and target in these files has `'$(MSBuildProjectExtension)' == '.csproj'`;
+`SdkTests.EsProj_*` checks that an `.esproj` evaluates as it does without the SDK.
 
 ## Core defaults
 
-Set in `src/Build/Common/Common.props` (for consumers) and mirrored in `Directory.Build.props`
-(for this repo's own dogfooding). All use `Condition="'$(X)' == ''"` so consumers can override.
+Set in `src/Build/Common/Common.props`, each with `Condition="'$(X)' == ''"`, so a project that sets the
+property keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`). The first
+seven are build and restore defaults; the rest are language conventions that 6.0 introduces as one
+default for every consumer, on the coordinator's call of 2026-12-11, so no repository restates them.
+They were not uniform before: the project-SDK consumers had them from 5.x, while none of nami, dotcov,
+ancplua-fprog, ancplua-task-engine and csharp15 set `GenerateDocumentationFile`, and csharp15 and
+ancplua-fprog's root set no `TreatWarningsAsErrors`; for those the conventions are new.
 
 | Property | Value | Notes |
 |----------|-------|-------|
-| `LangVersion` | `latest` | |
-| `Nullable` | `enable` | |
-| `ImplicitUsings` | `enable` | |
+| `RestoreEnableAnalyzerAssets` | `true` | `project.assets.json` lists each package's analyzers (5.1.25) |
+| `RestoreUseStaticGraphEvaluation` | `true` | |
+| `RestoreSerializeGlobalProperties` | `true` | |
 | `Deterministic` | `true` | reproducible builds |
-| `EnableNETAnalyzers` | `true` | set by `src/Config/Rules.props`, as the next three |
-| `AnalysisLevel` | `latest` | |
-| `AnalysisMode` | `None` | a CA rule is on only where the rule set says so |
-| `EnforceCodeStyleInBuild` | `true` | in every configuration, so a Debug build and CI report the same |
-| `TreatWarningsAsErrors` | `true` | **only** in CI (`ContinuousIntegrationBuild`) or `Release` |
-| `NuGetAudit` | `true`, mode `all`, level `low` | audit warnings become errors in CI/Release |
-| `ManagePackageVersionsCentrally` | `true` | **CPM is mandatory** (see below) |
-| `CentralPackageTransitivePinningEnabled` | `true` | |
+| `ContinuousIntegrationBuild` | `true` | when a build service's variable is set (`CI`, `GITHUB_ACTIONS`, `TF_BUILD` and others) |
+| `Features` | `strict` | compiler checks that are off by default (CS7023) |
+| `ReportAnalyzer` | `true` | |
+| `LangVersion` | `latest` | also for `netstandard2.0` analyzers and generators, which would get C# 7.3 |
+| `Nullable`, `ImplicitUsings` | `enable` | |
+| `GenerateDocumentationFile` | `true` | the rule set turns CS1591, CS1573 and CS1712 off with keys, not a `NoWarn`; CS1570, CS1572 and the other XML-comment checks stay warnings |
+| `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` | when `ContinuousIntegrationBuild` is `true` or `-c Release` is passed |
+
+`src/Config/Rules.props` sets `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` (both `true`),
+`AnalysisLevel` `latest` and `AnalysisMode` `None`. What differs between repositories stays in them:
+`TargetFramework`, packages, global usings, `AllowUnsafeBlocks`, `RollForward`, `PackAsTool`, package
+metadata, container settings.
+
+`src/Build/Enforcement/Enforcement.props` fails the build of a `.csproj` that names the SDK as its
+project SDK (ANCPSDK003, an initial target, so it comes before MSBuild reports the missing
+Restore/Build/Pack target), on a .NET SDK older than 11.0.100, and on a `Microsoft.NET.Test.Sdk`
+reference in a project with `UseMicrosoftTestingPlatform=true`. Both migration errors name README's
+"Moving to 6.0".
 
 ## Shared rule set
 
@@ -148,144 +150,53 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
 - Where the compiler or an SDK analyzer reports a concern, Rider's inspection for it is `none`: the
   build reaches every agent, CI run and language server, and jb reported 11 of the 19 analyzer rules
   the build reported on a probe (2026-12-09, jb 2026.3.1).
-- SDK consumers get the set through `Common.props`. A project on `Microsoft.NET.Sdk` gets it, and
-  nothing else, through a `PackageReference` to `ANcpLua.NET.Sdk`
-  (`src/Build/Package/ANcpLua.NET.Sdk.props`, packed as `build/ANcpLua.NET.Sdk.props`).
 - `tools/ConfigFilesGenerator` writes a CA or IDE rule it sees for the first time as `none` with
-  "Not curated yet". An analyzer package that ships its rules' states in
-  `buildTransitive/editorconfig/Default.editorconfig` owns them (ANcpLua.Analyzers from 3.2.0): the
-  generator copies each state with its `# Fix:` or `# Off:` line from the package version
-  `Version.props` pins, writes a rule that file does not decide as `none`, and drops a rule the package
-  no longer has. Change such a state in the package, not here. Other analyzer packages keep their
-  authors' severities.
+  "Not curated yet". An analyzer package a consumer adds itself (ANcpLua.Analyzers, xunit.analyzers,
+  AwesomeAssertions.Analyzers) keeps its authors' states: 5.x shipped a file per injected package, and
+  each line equalled the package's default (checked 2026-12-11), so 6.0 dropped those files.
 - After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
   the command) and decide what `RuleSetTests` then names.
 
-## Central Package Management is mandatory
-
-Every consuming repo MUST ship a `Directory.Packages.props` (even an empty one with
-`<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>`). Without it, restore
-fails with `NU1015` because the SDK injects its analyzers as `GlobalPackageReference`, which
-only resolves under CPM. This is the #1 consumer support issue.
-
-## Analyzer injection & banned packages
-
-Analyzers are injected as `GlobalPackageReference` (immutable under CPM) by
-`GlobalPackages.props`. Injection is skipped for the analyzer's own package
-(`PackageId == ANcpLua.Analyzers`) and has a non-CPM fallback branch.
-
-| Injected analyzer | Scope |
-|-------------------|-------|
-| `ANcpLua.Analyzers` | all projects (the AL-rule set; counts drift — see that repo's `AnalyzerReleases.*.md`) |
-| `Microsoft.CodeAnalysis.BannedApiAnalyzers` | all projects (`src/Config/BannedSymbols*.txt`) |
-| `AwesomeAssertions.Analyzers` | test projects only |
-
-Opt out entirely with `<DisableANcpLuaAnalyzers>true</DisableANcpLuaAnalyzers>`.
-
-Banned packages (enforced in `Enforcement.props`): `PolySharp` (use
-`ANcpLua.Roslyn.Utilities.Polyfills`), `FluentAssertions` (license — use `AwesomeAssertions`),
-`Microsoft.NET.Test.Sdk` when MTP is enabled, and `DisableTransitiveProjectReferences`
-(breaks CPM).
-
-## Test project behavior
-
-When `IsTestProject == true`, `Tests.targets` sets `OutputType=Exe`, injects `xunit.v3.mtp-v2`
-+ `AwesomeAssertions` (+ its analyzer), adds global usings `Xunit` and `AwesomeAssertions`, and
-configures TRX reporting. It **auto-detects** TUnit/NUnit/MSTest and sets `SkipXunitInjection`
-so those frameworks coexist; you can also set `<SkipXunitInjection>true</SkipXunitInjection>`
-manually.
-
-## Source-generator Roslyn pin
-
-Projects detected as source generators/analyzers get `Microsoft.CodeAnalysis.CSharp` pinned to
-`SourceGeneratorRoslynVersion` (defaults to `$(RoslynVersion)` from `Version.props`) via
-`VersionOverride`, keeping CPM intact. This implicit injection is fragile under IDE language
-servers (Rider/Roslyn LSP/OmniSharp evaluating `Sdk.props` before `Common.props`); consumers
-hitting that can set `<DisableImplicitRoslynPackageReference>true</DisableImplicitRoslynPackageReference>`
-and declare the `PackageReference` explicitly. Override the version with
-`<SourceGeneratorRoslynVersion>…</SourceGeneratorRoslynVersion>`.
-
 ## First-party library references
 
-The SDK does **not** pin or auto-inject `ANcpLua.Roslyn.Utilities` or
-`ANcpLua.Analyzers` as runtime deps for *consumers* — consumers reference them like any other
-NuGet package (use `…Roslyn.Utilities.Sources` for `netstandard2.0` generators,
-`…Roslyn.Utilities` for `net10.0+` runtime). Decoupled release cadence is intentional.
+The SDK does **not** pin or inject `ANcpLua.Roslyn.Utilities` or `ANcpLua.Analyzers` — consumers
+reference them like any other NuGet package (use `…Roslyn.Utilities.Sources` for `netstandard2.0`
+generators, `…Roslyn.Utilities` for `net10.0+` runtime). Since 6.0 no version flows through the SDK:
+a consumer's own `Directory.Packages.props` pins ANcpLua.Analyzers, and Renovate raises it there. An
+SDK release therefore asks nothing of Roslyn.Utilities or Analyzers, and theirs nothing of the SDK.
 
-## Version.props: the source of truth
+## Versions
 
-`src/Build/Common/Version.props` defines **all** package versions used across the SDK
-ecosystem and is shipped *inside* the NuGet packages, flowing into every consumer. Notes:
-
-- `ANcpSdkPackageVersion` is a `999.9.9` placeholder; `build.ps1` stamps the version CI
-  computes at pack time (see "Releasing"), so a real version here would be overwritten.
-- Versions carry inline comments explaining floors/pins (e.g. `YamlDotNet` floored by a
-  transitive `Meziantou.Framework.DependencyScanning` constraint) — read them before bumping.
-
-### Cross-repo awareness — was passiert, wenn du Versionen anfasst
-
-Versionen fließen `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`: Analyzers bündelt
-Roslyn.Utilities, das SDK injiziert Analyzers. Roslyn.Utilities und Analyzers bauen ihrerseits mit
-einer veröffentlichten SDK-Version (ANcpLua.Agents ist seit 2026-12-10 archiviert). Ein Bump
-dieser SDK-Version allein veröffentlicht dort nichts. Sonst liefe die Kette im Kreis, und jedes
-SDK-Release zöge ein Roslyn.Utilities- und ein Analyzers-Release nach sich, ohne geänderten Code
-(beobachtet 2026-12-10, behoben in Roslyn.Utilities `f2f6789` und Analyzers `6b6d79f`).
-Truth-Source für Paket-Versionen ist **`src/Build/Common/Version.props`**, in die SDK-Packages
-gepackt und in jedes Consumer-Projekt geladen. Ein lokales `Version.props` (sofern vorhanden)
-wird *nach* der SDK-Datei importiert (last-wins) — um lokal AHEAD der publizierten SDK zu pinnen.
-
-Bevor du eine Variable bumpst:
-
-- **Truth fließt durch GlobalPackageReference.** Zeigt Truth auf eine Version, die noch nicht
-  auf nuget.org liegt, scheitert *jeder* Restore mit `NU1102` — auch die SDK-eigenen Tests
-  (sie packen ein Sample-Projekt und builden es). Renovate zieht eine Variable nach, über der
-  `<!-- renovate: datasource=nuget depName=<Paket-Id> -->` steht (Custom Manager im Preset
-  `ANcpLua/renovate-config`, seit 2026-12-10 dort): es sieht nur indizierte Versionen und merged
-  Updates von `ANcpLua.*`, Majors eingeschlossen (seit Preset `2d901f8`), wenn die CI grün ist; ein
-  Consumer, den ein Major bricht, bleibt rot. So läuft `Roslyn.Utilities → Analyzers → NET.Sdk → Consumer`
-  ohne Handgriff (seit 2026-12-10; vorher las das Preset einen nackten Wert wie `3.0.1` mit
-  `nuget`-Versioning als „≥ 3.0.1“ und schlug nie ein Update vor, Fix renovate-config `a9e36e4`).
-  Hier tragen den Kommentar alle Pins mit einem festen Wert außer `DotNetSdkVersion`,
-  `RoslynVersion` und `RoslynAnalyzersVersion`: die hebt ein Agent zusammen mit dem SDK-Band in
-  `global.json` (der Kommentar über ihnen in `Version.props` sagt warum). Eine neue Variable bekommt
-  den Kommentar.
-- **Self-Reference zeigt auf last-PUBLISHED.** Eine Variable für das *eigene* Paket des Repos
-  muss auf die zuletzt publizierte Version zeigen, nicht auf die hochkommende — beim Restore
-  (vor Pack) existiert die neue Version noch nicht; CI stampt sie per `-p:Version=X.Y.Z`.
-- **Bumps haben transitive Konsequenzen unter CPM.** Downgrade ist `NU1109` (Hard-Error). Wenn
-  ein Bump nicht greift, steht der Grund in der Restore-Fehlermeldung — lesen.
-- **Lokales Override gleich/unter Truth ist Müll** (Doppelpflege bzw. stille Regression) —
-  prunen, sobald die SDK mit matching Werten publisht.
-- **Alle drei Repos veröffentlichen gleich** (seit 2026-12-10): ein Push auf `main`, der etwas
-  Ausgeliefertes ändert, wird veröffentlicht; `VERSION` hält MAJOR.MINOR, der Patch ist die Zahl
-  der Commits seit der letzten Änderung von `VERSION`. Details unter „Releasing“.
-- **Verifiziere Versionen vor dem Bump** via
-  `https://api.nuget.org/v3-flatcontainer/<lowercased-id>/index.json`.
+The repository's own projects (the generator, the tests) take their versions from literal
+`PackageVersion` items in `Directory.Packages.props`, which Renovate's NuGet manager raises; the
+Roslyn packages there move with `global.json`'s SDK band. The templates pin their packages in
+`templates/*/Directory.Packages.props`. `renovate.json` keeps Renovate off `ANcpLua.NET.Sdk` itself.
+Verify a version before writing it: `https://api.nuget.org/v3-flatcontainer/<lowercased-id>/index.json`.
 
 ## Repository layout
 
 ```
 src/
-  ANcpLua.NET.Sdk[.Web|.Test|.Templates].csproj / .nuspec   # the packaging projects
+  ANcpLua.NET.Sdk[.Templates].csproj / .nuspec   # the packaging projects
+  Sdk/             # Sdk.props, Sdk.targets: the entry points (hand-written)
   Build/
-    Common/        # Version.props (truth), Common.props/.targets, GlobalPackages.props,
-                   #   SourceGenerators.targets, Tests.targets, CI detection
-    Enforcement/   # Enforcement.props (banned pkgs), Determinism…, VersionEnforcement.targets
-  Config/          # FLAT since v3.3.0: Rules.props (the shared rule set's entry), Rider.editorconfig,
-                   #   Analyzer.*.editorconfig, *.editorconfig style files, BannedSymbols*.txt,
-                   #   default.runsettings   (Analyzer.* and Compiler are GENERATED — see tools/)
-  Sdk/<variant>/   # GENERATED Sdk.props/Sdk.targets entry points (see tools/SdkGenerator)
-tests/ANcpLua.Sdk.Tests/   # SDK behavior tests (pack SDK → build sample projects → assert)
-tools/             # SdkGenerator, ConfigFilesGenerator (standalone exes, net11.0, not packed)
+    Common/        # Common.props: build and restore defaults, language conventions
+    Enforcement/   # Enforcement.props: the build checks
+    Package/       # ANcpLua.NET.Sdk.props: packed as build/ and buildTransitive/, fails a package reference
+  Config/          # Rules.props (the shared rule set's entry), Rider.editorconfig, Global.editorconfig,
+                   #   Compiler.editorconfig and Analyzer.*.editorconfig (GENERATED — see tools/),
+                   #   CodingStyle / NamingConvention
+tests/ANcpLua.Sdk.Tests/   # SDK behavior tests (pack SDK → build consumer projects → assert)
+tools/             # ConfigFilesGenerator (standalone exe, net11.0, not packed)
 templates/         # ancplua-app / ancplua-lib / ancplua-web (dotnet new sources)
 ```
 
 ### Testing architecture
 
-Tests build *real* throwaway projects against the packed SDK. `PackageFixture` packs the SDK
-once per run; `SdkProjectBuilder.Create(fixture)` spins up an isolated project you configure
-fluently and `BuildAsync()`. Tests parametrize over three import styles — `<Project Sdk="…">`,
-`<Sdk Name="…"/>`, and SDK-in-`Directory.Build.props` — to prove all wiring paths work.
+Tests build *real* throwaway consumers against the packed SDK. `PackageFixture` packs the SDK once
+per run; `SdkProjectBuilder.Create(fixture)` writes a `global.json` with the version under
+`msbuild-sdks`, a `Directory.Build.props` with the `Sdk` element and a project on `Microsoft.NET.Sdk`
+(`WithProjectSdk` for `.Web`, `AddJavaScriptProject` for an `.esproj`), and `BuildAsync()` builds it.
 
 ## Releasing
 
@@ -305,15 +216,14 @@ stays because nuget.org's trusted publishing policy names it.
   the commits. Nothing reads a version from a tag, so a push needs no tag and no wait for a running
   publish: runs on `main` go one at a time, and a queued run that a newer push replaces ships with
   that newer run.
-- Generated files follow their inputs without anyone running the generators. The pack job runs
-  SdkGenerator and ConfigFilesGenerator and packs what they write; when that differs from the commit
-  (a version bump in `Version.props` changes the help links in `Analyzer.ANcpLua.Analyzers.editorconfig`,
-  for one), the tests read the regenerated files too, and on `main` the publish job commits them as
-  github-actions[bot] and tags that commit. Pull after a dependency bump before editing `src/Config`.
-  ConfigFilesGenerator resolves a package that `Version.props` does not pin to its newest version on
-  nuget.org, prereleases included, so an upstream release alone can change generated files; the next
-  push then publishes and commits them. `lint_config` did the same before 2026-12-10 and made no such
-  commit in the 60 days before.
+- Generated files follow their inputs without anyone running the generator. The pack job runs
+  ConfigFilesGenerator and packs what it writes; when that differs from the commit (a new SDK in
+  `global.json` brings new CA and IDE rules, for one), the tests read the regenerated files too, and on
+  `main` the publish job commits them as github-actions[bot] and tags that commit. Pull after a
+  dependency bump before editing `src/Config`. The generator takes a package version from
+  `Directory.Packages.props` and NetAnalyzers' from `global.json`; a package that neither pins resolves
+  to its newest version on nuget.org, prereleases included, so an upstream release alone can change
+  generated files, and the next push then publishes and commits them.
 - To see what a push shipped, read the run's notice ("Published X.Y.Z from …" or "Nothing to
   publish"; `gh run list --commit <sha> --workflow nuget-publish.yml`), or `git tag --contains <sha>`
   for the first release that carries the commit. nuget.org's flat-container index lists a new version
@@ -324,7 +234,8 @@ stays because nuget.org's trusted publishing policy names it.
 - The consumers are the ANcpLua repositories, so the SDK keeps no shims or backports for anyone
   else (2026-12-10). A change that takes something away raises the major in `VERSION` and gets a
   "Moving to N.0" section in `README.md`: what went, why and what to do instead, for the agent that
-  updates a consumer later. The repository keeps no CHANGELOG file; the GitHub releases list the
+  updates a consumer later (6.0 has one; the older sections went with it, since every consumer was on
+  5.1.19 or later on 2026-12-11). The repository keeps no CHANGELOG file; the GitHub releases list the
   commits of each version.
 - nuspec `<file>` entries are enumerated, not globbed: `<file src="Config/*"/>` expanded to zero
   matches on Windows pack agents (v3.3.0 regression); see `src/*.nuspec`.

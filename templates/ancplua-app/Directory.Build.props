@@ -1,0 +1,6 @@
+<Project>
+  <!-- ANcpLua.NET.Sdk: build and restore defaults, the language conventions (LangVersion, Nullable,
+       ImplicitUsings, documentation files, warnings as errors in CI and Release) and the shared rule set
+       for every C# project below. global.json pins its version under msbuild-sdks. -->
+  <Sdk Name="ANcpLua.NET.Sdk" />
+</Project>

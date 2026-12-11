@@ -13,8 +13,6 @@
     <!-- SDK Packages -->
     <Folder Name="/src/">
         <Project Path="src/ANcpLua.NET.Sdk.csproj" />
-        <Project Path="src/ANcpLua.NET.Sdk.Web.csproj" />
-        <Project Path="src/ANcpLua.NET.Sdk.Test.csproj" />
         <Project Path="src/ANcpLua.NET.Sdk.Templates.csproj" />
     </Folder>
 
@@ -27,6 +25,5 @@
     <Folder Name="/tools/">
         <File Path="tools/CLAUDE.md" />
         <Project Path="tools/ConfigFilesGenerator/ConfigFilesGenerator.csproj" />
-        <Project Path="tools/SdkGenerator/SdkGenerator.csproj" />
     </Folder>
 </Solution>

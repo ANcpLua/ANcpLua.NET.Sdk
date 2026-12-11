@@ -1,12 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Meziantou.Framework;
 using NuGet.Packaging;
 
 namespace ANcpLua.Sdk.Tests;
 
-public sealed partial class TemplatesTests(PackageFixture fixture)
+public sealed class TemplatesTests(PackageFixture fixture)
 {
     private const string TemplatesPackageId = "ANcpLua.NET.Sdk.Templates";
 
@@ -52,6 +51,7 @@ public sealed partial class TemplatesTests(PackageFixture fixture)
                      $"content/{shortName}/.template.config/template.json",
                      $"content/{shortName}/global.json",
                      $"content/{shortName}/nuget.config",
+                     $"content/{shortName}/Directory.Build.props",
                      $"content/{shortName}/Directory.Packages.props"
                  })
             Assert.Contains(expected, files);
@@ -91,9 +91,9 @@ public sealed partial class TemplatesTests(PackageFixture fixture)
     [InlineData("ancplua-app")]
     [InlineData("ancplua-lib")]
     [InlineData("ancplua-web")]
-    public async Task Pack_WhenTemplateJsonLoaded_StampsDotNetSdkVersionFromVersionProps(string shortName)
+    public async Task Pack_WhenTemplateJsonLoaded_StampsDotNetSdkVersionFromGlobalJson(string shortName)
     {
-        var expectedDotNetSdkVersion = await ReadDotNetSdkVersionFromVersionPropsAsync();
+        var expectedDotNetSdkVersion = await ReadDotNetSdkVersionFromGlobalJsonAsync();
 
         var content = await ReadEntryAsync($"content/{shortName}/.template.config/template.json");
         using var doc = JsonDocument.Parse(content);
@@ -119,14 +119,33 @@ public sealed partial class TemplatesTests(PackageFixture fixture)
         Assert.Contains("ANCPLUA_DOTNET_SDK_VERSION_PLACEHOLDER", content, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Pack_WhenWebTemplateGlobalJsonLoaded_PinsAllThreeMsbuildSdks()
+    [Theory]
+    [InlineData("ancplua-app")]
+    [InlineData("ancplua-lib")]
+    [InlineData("ancplua-web")]
+    public async Task Pack_WhenGlobalJsonLoaded_PinsOnlyANcpLuaNetSdk(string shortName)
     {
-        var content = await ReadEntryAsync("content/ancplua-web/global.json");
+        using var doc = JsonDocument.Parse(await ReadEntryAsync($"content/{shortName}/global.json"));
 
-        Assert.Contains("\"ANcpLua.NET.Sdk\":", content, StringComparison.Ordinal);
-        Assert.Contains("\"ANcpLua.NET.Sdk.Web\":", content, StringComparison.Ordinal);
-        Assert.Contains("\"ANcpLua.NET.Sdk.Test\":", content, StringComparison.Ordinal);
+        var sdks = doc.RootElement.GetProperty("msbuild-sdks").EnumerateObject().Select(static p => p.Name);
+        Assert.Equal("ANcpLua.NET.Sdk", Assert.Single(sdks));
+    }
+
+    [Theory]
+    [InlineData("ancplua-app")]
+    [InlineData("ancplua-lib")]
+    [InlineData("ancplua-web")]
+    public async Task Pack_WhenProjectFilesLoaded_UseMicrosoftSdksAndTheSdkElement(string shortName)
+    {
+        var directoryBuildProps = await ReadEntryAsync($"content/{shortName}/Directory.Build.props");
+        Assert.Contains("<Sdk Name=\"ANcpLua.NET.Sdk\" />", directoryBuildProps, StringComparison.Ordinal);
+
+        using var reader = new PackageArchiveReader(TemplatesNupkgPath);
+        var projects = reader.GetFiles().Where(f => f.StartsWith($"content/{shortName}/", StringComparison.Ordinal)
+                                                    && f.EndsWith(".csproj", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, projects.Count);
+        foreach (var project in projects)
+            Assert.Matches("""^<Project Sdk="Microsoft\.NET\.Sdk(\.Web)?">""", await ReadEntryAsync(project));
     }
 
     [Theory]
@@ -153,7 +172,7 @@ public sealed partial class TemplatesTests(PackageFixture fixture)
         Assert.DoesNotContain("ANCPLUA_DOTNET_SDK_VERSION_PLACEHOLDER", globalJson, StringComparison.Ordinal);
         Assert.Contains($"\"ANcpLua.NET.Sdk\": \"{fixture.Version}\"", globalJson, StringComparison.Ordinal);
 
-        var expectedDotNetSdkVersion = await ReadDotNetSdkVersionFromVersionPropsAsync();
+        var expectedDotNetSdkVersion = await ReadDotNetSdkVersionFromGlobalJsonAsync();
         using var globalJsonDoc = JsonDocument.Parse(globalJson);
         var sdkVersion = globalJsonDoc.RootElement.GetProperty("sdk").GetProperty("version").GetString();
         Assert.Equal(expectedDotNetSdkVersion, sdkVersion);
@@ -294,13 +313,14 @@ public sealed partial class TemplatesTests(PackageFixture fixture)
         return await sr.ReadToEndAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task<string> ReadDotNetSdkVersionFromVersionPropsAsync()
+    // The .NET SDK the templates pin is the one this repository's global.json pins, the SDK the rule set is
+    // curated against.
+    private static async Task<string> ReadDotNetSdkVersionFromGlobalJsonAsync()
     {
-        var versionPropsPath = RepositoryRoot.Locate()["src"] / "Build" / "Common" / "Version.props";
-        var content = await File.ReadAllTextAsync(versionPropsPath, TestContext.Current.CancellationToken);
-        var match = DotNetSdkVersionRegex().Match(content);
-        Assert.True(match.Success, $"<DotNetSdkVersion> not found in {versionPropsPath}.");
-        return match.Groups[1].Value.Trim();
+        var globalJsonPath = RepositoryRoot.Locate()["global.json"];
+        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(globalJsonPath, TestContext.Current.CancellationToken));
+        return doc.RootElement.GetProperty("sdk").GetProperty("version").GetString()
+               ?? throw new InvalidOperationException($"No sdk.version in {globalJsonPath}.");
     }
 
     private static async Task<(int ExitCode, string Output)> RunDotnetAsync(
@@ -351,7 +371,4 @@ public sealed partial class TemplatesTests(PackageFixture fixture)
 
         return path;
     }
-
-    [GeneratedRegex(@"<DotNetSdkVersion>([^<]+)</DotNetSdkVersion>")]
-    private static partial Regex DotNetSdkVersionRegex();
 }

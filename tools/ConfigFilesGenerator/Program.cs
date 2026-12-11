@@ -5,10 +5,8 @@ using System.Runtime.Loader;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
-using Basic.Reference.Assemblies;
 using Meziantou.Framework;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using NuGet.Common;
 using NuGet.Configuration;
@@ -26,67 +24,6 @@ const int CompilerAnalyzerConfigGlobalLevel = 40;
 // switched on without naming its text fix.
 const string UncuratedRuleComment = "# Off: Not curated yet (docs/specs/shared-rule-set.md).";
 
-const string DefaultBannedSymbols = """
-    # DateTime - use TimeProvider.System.GetUtcNow()
-    P:System.DateTime.Now;Use TimeProvider.System.GetUtcNow() instead
-    P:System.DateTime.UtcNow;Use TimeProvider.System.GetUtcNow() instead
-    P:System.DateTimeOffset.Now;Use TimeProvider.System.GetUtcNow() instead
-    P:System.DateTimeOffset.UtcNow;Use TimeProvider.System.GetUtcNow() instead
-
-    # NOT banned: SemaphoreSlim (valid for async), lock keyword (can't ban)
-    P:System.IO.FileSystemInfo.CreationTime;Use CreationTimeUtc instead
-    P:System.IO.FileSystemInfo.LastAccessTime;Use LastAccessTimeUtc instead
-    P:System.IO.FileSystemInfo.LastWriteTime;Use LastWriteTimeUtc instead
-
-    M:System.IO.File.GetCreationTime(System.String);Use GetCreationTimeUtc instead
-    M:System.IO.File.GetCreationTime(Microsoft.Win32.SafeHandles.SafeFileHandle);Use GetCreationTimeUtc instead
-    M:System.IO.File.GetLastAccessTime(System.String);Use GetLastAccessTimeUtc instead
-    M:System.IO.File.GetLastAccessTime(Microsoft.Win32.SafeHandles.SafeFileHandle);Use GetLastAccessTimeUtc instead
-    M:System.IO.File.GetLastWriteTime(System.String);Use GetLastWriteTimeUtc instead
-    M:System.IO.File.GetLastWriteTime(Microsoft.Win32.SafeHandles.SafeFileHandle);Use GetLastWriteTimeUtc instead
-    M:System.IO.File.SetCreationTime(System.String,System.DateTime);Use SetCreationTimeUtc instead
-    M:System.IO.File.SetCreationTime(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);Use SetCreationTimeUtc instead
-    M:System.IO.File.SetLastAccessTime(System.String,System.DateTime);Use SetLastAccessTimeUtc instead
-    M:System.IO.File.SetLastAccessTime(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);Use SetLastAccessTimeUtc instead
-    M:System.IO.File.SetLastWriteTime(System.String,System.DateTime);Use SetLastWriteTimeUtc instead
-    M:System.IO.File.SetLastWriteTime(Microsoft.Win32.SafeHandles.SafeFileHandle,System.DateTime);Use SetLastWriteTimeUtc instead
-
-    M:System.IO.Directory.GetCreationTime(System.String);Use GetCreationTimeUtc instead
-    M:System.IO.Directory.GetLastWriteTime(System.String);Use GetLastWriteTimeUtc instead
-    M:System.IO.Directory.GetLastAccessTime(System.String);Use GetLastAccessTimeUtc instead
-    M:System.IO.Directory.SetCreationTime(System.String,System.DateTime);Use SetCreationTimeUtc instead
-    M:System.IO.Directory.SetLastAccessTime(System.String,System.DateTime);Use SetLastAccessTimeUtc instead
-    M:System.IO.Directory.SetLastWriteTime(System.String,System.DateTime);Use SetLastWriteTimeUtc instead
-
-    F:System.StringComparison.InvariantCulture;Do you mean Ordinal?
-    F:System.StringComparison.InvariantCultureIgnoreCase;Do you mean OrdinalIgnoreCase?
-    P:System.StringComparer.InvariantCulture;Do you mean Ordinal?
-    P:System.StringComparer.InvariantCultureIgnoreCase;Do you mean OrdinalIgnoreCase?
-
-    M:System.Enum.TryParse(System.Type,System.String,System.Object);Use an overload with a ignoreCase argument
-    M:System.Enum.TryParse(System.Type,System.ReadOnlySpan{System.Char},System.Object);Use an overload with a ignoreCase argument
-    M:System.Enum.TryParse``1(System.String,``0@);Use an overload with a ignoreCase argument
-    M:System.Enum.TryParse``1(System.ReadOnlySpan{System.Char},``0@);Use an overload with a ignoreCase argument
-
-    M:System.Math.Round(System.Decimal);Use an overload with a MidpointRounding argument (auto-fix: AL1314)
-    M:System.Math.Round(System.Decimal,System.Int32);Use an overload with a MidpointRounding argument (auto-fix: AL1314)
-    M:System.Math.Round(System.Double);Use an overload with a MidpointRounding argument (auto-fix: AL1314)
-    M:System.Math.Round(System.Double,System.Int32);Use an overload with a MidpointRounding argument (auto-fix: AL1314)
-    M:System.MathF.Round(System.Single);Use an overload with a MidpointRounding argument (auto-fix: AL1314)
-    M:System.MathF.Round(System.Single,System.Int32);Use an overload with a MidpointRounding argument (auto-fix: AL1314)
-
-    M:System.Globalization.CultureInfo.#ctor(System.String);Use CultureInfo.GetCultureInfo
-
-    T:System.Tuple`1;Use System.ValueTuple`1
-    T:System.Tuple`2;Use System.ValueTuple`2
-    T:System.Tuple`3;Use System.ValueTuple`3
-    T:System.Tuple`4;Use System.ValueTuple`4
-    T:System.Tuple`5;Use System.ValueTuple`5
-    T:System.Tuple`6;Use System.ValueTuple`6
-    T:System.Tuple`7;Use System.ValueTuple`7
-    T:System.Tuple`8;Use System.ValueTuple`8
-    """;
-
 // Packages whose rules the shared rule set decides one by one.
 HashSet<string> curatedAnalyzerPackages = new(StringComparer.OrdinalIgnoreCase)
 {
@@ -94,37 +31,21 @@ HashSet<string> curatedAnalyzerPackages = new(StringComparer.OrdinalIgnoreCase)
 };
 
 var rootFolder = GetRootFolderPath();
-var msbuildProperties = LoadMsBuildProperties(rootFolder);
 // A PackageReference without a version gets it from Central Package Management, as a build would.
 // Without this the generator took the newest version on nuget.org, prereleases included, so an
 // upstream release alone changed generated files (seen for Microsoft.CodeAnalysis.CSharp, 2026-12-10).
 var centralPackageVersions = LoadCentralPackageVersions(rootFolder / "Directory.Packages.props");
 
-// Pin SDK-injected analyzers to the versions declared in Version.props so the
-// generator always refreshes the configs the SDK actually ships, regardless of
-var injectedAnalyzerPackages = new (string PackageId, string PropertyName)[]
+// The .NET analyzers ship with the SDK, one package version per SDK version, so the rule set's CA file is
+// written from the package of the SDK that global.json pins.
+var pinnedAnalyzerVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
-    ("Microsoft.CodeAnalysis.NetAnalyzers", "NetAnalyzersVersion"),
-    ("ANcpLua.Analyzers", "ANcpLuaAnalyzersVersion"),
-    ("Microsoft.CodeAnalysis.BannedApiAnalyzers", "BannedApiAnalyzersVersion"),
-    ("AwesomeAssertions.Analyzers", "AwesomeAssertionsAnalyzersVersion"),
+    ["Microsoft.CodeAnalysis.NetAnalyzers"] = ReadGlobalJsonSdkVersion(rootFolder),
 };
-
-var injectedAnalyzerVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-foreach (var (packageId, propertyName) in injectedAnalyzerPackages)
-{
-    var resolved = ResolveMsBuildProperty($"$({propertyName})", msbuildProperties);
-    if (string.IsNullOrWhiteSpace(resolved) || ContainsUnresolvedProperty(resolved))
-        throw new InvalidOperationException(
-            $"Could not resolve {propertyName} from src/Build/Common/Version.props.");
-    injectedAnalyzerVersions[packageId] = resolved;
-}
 
 var writtenFiles = 0;
 await GenerateEditorConfigForCompilerAnalyzers().ConfigureAwait(false);
 await GenerateEditorConfigForAnalyzers().ConfigureAwait(false);
-await GenerateDefaultBannedSymbols().ConfigureAwait(false);
-await GenerateBanSymbolsForNewtonsoftJson().ConfigureAwait(false);
 
 Console.WriteLine($"{writtenFiles} configuration files written");
 if (writtenFiles > 0)
@@ -408,26 +329,9 @@ async Task GenerateEditorConfigForAnalyzers()
 
         if (rules.Count > 0)
         {
-            // A package that ships its rules' states owns them: each rule takes its state and its "# Fix:" or
-            // "# Off:" line from the package, and the SDK's file keeps none of its own. A rule the package
-            // deletes drops out of the file, because only the rules its analyzers report are written.
-            var packageStates = await GetPackageRuleStates(packageId, packageVersion).ConfigureAwait(false);
-            if (packageStates is not null)
-            {
-                var reportedRuleIds = rules.Select(static rule => rule.Id).ToArray();
-                foreach (var ruleId in packageStates.Undecided(reportedRuleIds))
-                    Console.WriteLine($"{packageId}@{packageVersion}: {PackageRuleStates.PathInPackage} does not decide {ruleId}; written as off.");
-                foreach (var ruleId in packageStates.NotReported(reportedRuleIds))
-                    Console.WriteLine($"{packageId}@{packageVersion}: {PackageRuleStates.PathInPackage} decides {ruleId}, which none of its analyzers reports; left out.");
-            }
-
             var sb = new StringBuilder();
             sb.AppendLine("# global_level controls precedence across multiple global AnalyzerConfig files.");
             sb.AppendLine("# Keep distinct values to avoid equal-level conflicts (which are ignored).");
-            // Above is_global, where GetConfiguration drops comments, so the next run does not keep a second copy.
-            if (packageStates is not null)
-                sb.AppendLine(CultureInfo.InvariantCulture,
-                    $"# Each rule's state and its Fix or Off line come from {packageId} {packageVersion}, file {PackageRuleStates.PathInPackage}.");
             sb.AppendLine("is_global = true");
             sb.AppendLine(CultureInfo.InvariantCulture, $"global_level = {globalLevelsByPackageId[packageId]}");
 
@@ -441,27 +345,16 @@ async Task GenerateEditorConfigForAnalyzers()
 
             foreach (var rule in rules.OrderBy(static rule => rule.Id, StringComparer.Ordinal))
             {
-                string severity;
-                string[] comments;
-                if (packageStates is not null)
-                {
-                    var state = packageStates.StateOf(rule.Id);
-                    severity = state.Severity;
-                    comments = [state.Comment];
-                }
-                else
-                {
-                    var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
-                    // Curated packages: a new rule stays off until someone decides it. Other packages
-                    // keep the severity their authors chose.
-                    var isCurated = curatedAnalyzerPackages.Contains(packageId);
-                    severity = GetSeverity(currentRuleConfiguration is not null
-                        ? currentRuleConfiguration.Severity
-                        : isCurated ? null : rule.DefaultEffectiveSeverity);
-                    comments = currentRuleConfiguration is { Comments.Length: > 0 } ? currentRuleConfiguration.Comments
-                        : isCurated && currentRuleConfiguration is null ? [UncuratedRuleComment]
-                        : [];
-                }
+                var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
+                // Curated packages: a new rule stays off until someone decides it. Other packages
+                // keep the severity their authors chose.
+                var isCurated = curatedAnalyzerPackages.Contains(packageId);
+                var severity = GetSeverity(currentRuleConfiguration is not null
+                    ? currentRuleConfiguration.Severity
+                    : isCurated ? null : rule.DefaultEffectiveSeverity);
+                string[] comments = currentRuleConfiguration is { Comments.Length: > 0 } ? currentRuleConfiguration.Comments
+                    : isCurated && currentRuleConfiguration is null ? [UncuratedRuleComment]
+                    : [];
 
                 sb.AppendLine(CultureInfo.InvariantCulture, $"# {rule.Id}: {rule.Title}");
                 var helpLink = NormalizeHelpLink(rule.Url, rule.Id);
@@ -499,73 +392,6 @@ async Task GenerateEditorConfigForAnalyzers()
             }
         }
     }).ConfigureAwait(false);
-}
-
-async Task GenerateBanSymbolsForNewtonsoftJson()
-{
-    var bannedSymbolsFilePath = rootFolder / "src" / "Config" / "BannedSymbols.NewtonsoftJson.txt";
-    var bannedSymbols = new HashSet<string>(StringComparer.Ordinal);
-
-    var package = await DownloadNuGetPackage("Newtonsoft.Json", null, NullLogger.Instance, CancellationToken.None)
-        .ConfigureAwait(false);
-    var packageReader = package.PackageReader
-                        ?? throw new InvalidOperationException("Downloaded package 'Newtonsoft.Json' has no reader.");
-    var libItems = await packageReader.GetLibItemsAsync(CancellationToken.None).ConfigureAwait(false);
-
-    var compatibleFrameworks = libItems.Where(item =>
-        DefaultCompatibilityProvider.Instance.IsCompatible(NuGetFramework.Parse("net11.0"), item.TargetFramework));
-    var items = compatibleFrameworks.SelectMany(static item => item.Items).ToArray();
-    foreach (var item in items)
-    {
-        if (!string.Equals(Path.GetExtension(item), ".dll", StringComparison.OrdinalIgnoreCase))
-            continue;
-
-        await using var stream = packageReader.GetStream(item);
-        var metadataRef = MetadataReference.CreateFromStream(stream);
-        var allRefs = Net110.References.All.Add(metadataRef);
-
-        var compilation = CSharpCompilation.Create("temp", [], allRefs);
-        var jsonConvertType = compilation.GetTypeByMetadataName("Newtonsoft.Json.JsonConvert");
-        if (jsonConvertType is null)
-        {
-            Console.WriteLine($"Warning: Could not find Newtonsoft.Json.JsonConvert in {item}");
-            continue;
-        }
-
-        foreach (var type in GetAllNamespaces(jsonConvertType.ContainingAssembly))
-        {
-            var ns = DocumentationCommentId.CreateDeclarationId(type);
-            if (ns is not null && ns.StartsWith("N:Newtonsoft", StringComparison.Ordinal)) bannedSymbols.Add(ns);
-        }
-    }
-
-    var sb = new StringBuilder();
-    sb.AppendLine("# Banned symbols from Newtonsoft.Json");
-    foreach (var symbol in bannedSymbols.OrderBy(static s => s, StringComparer.Ordinal)) sb.AppendLine(symbol);
-
-    var text = NormalizeGeneratedText(sb);
-    if (File.Exists(bannedSymbolsFilePath))
-        if (File.ReadAllText(bannedSymbolsFilePath).ReplaceLineEndings("\n") == text)
-            return;
-
-    bannedSymbolsFilePath.CreateParentDirectory();
-    await File.WriteAllTextAsync(bannedSymbolsFilePath, text).ConfigureAwait(false);
-    Interlocked.Increment(ref writtenFiles);
-}
-
-async Task GenerateDefaultBannedSymbols()
-{
-    var bannedSymbolsFilePath = rootFolder / "src" / "Config" / "BannedSymbols.txt";
-    var text = DefaultBannedSymbols.ReplaceLineEndings("\n").TrimEnd('\n') + "\n";
-    if (File.Exists(bannedSymbolsFilePath) &&
-        File.ReadAllText(bannedSymbolsFilePath).ReplaceLineEndings("\n") == text)
-    {
-        return;
-    }
-
-    bannedSymbolsFilePath.CreateParentDirectory();
-    await File.WriteAllTextAsync(bannedSymbolsFilePath, text).ConfigureAwait(false);
-    Interlocked.Increment(ref writtenFiles);
 }
 
 FullPath GetAnalyzerConfigurationFilePath(string packageId)
@@ -610,12 +436,6 @@ static IReadOnlyDictionary<string, int> GetAnalyzerConfigGlobalLevels(IEnumerabl
         {
             _ when string.Equals(id, "Microsoft.CodeAnalysis.Analyzers", StringComparison.OrdinalIgnoreCase) => 10,
             _ when string.Equals(id, "Microsoft.CodeAnalysis.NetAnalyzers", StringComparison.OrdinalIgnoreCase) => 11,
-            _ when string.Equals(id, "Microsoft.CodeAnalysis.BannedApiAnalyzers", StringComparison.OrdinalIgnoreCase) => 12,
-            _ when string.Equals(id, "ANcpLua.Analyzers", StringComparison.OrdinalIgnoreCase) => 13,
-            _ when string.Equals(id, "AwesomeAssertions.Analyzers", StringComparison.OrdinalIgnoreCase) => 14,
-            // xunit.analyzers ships as a transitive of xunit.v3 (resolved via Version.props
-            // property expansion). Reserved so its config doesn't churn when the package set shifts.
-            _ when string.Equals(id, "xunit.analyzers", StringComparison.OrdinalIgnoreCase) => 15,
             _ => -1
         };
 
@@ -655,51 +475,11 @@ static IReadOnlyDictionary<string, int> GetAnalyzerConfigGlobalLevels(IEnumerabl
     }
 }
 
-static IReadOnlyDictionary<string, string> LoadMsBuildProperties(FullPath rootFolder)
+static string ReadGlobalJsonSdkVersion(FullPath rootFolder)
 {
-    var versionPropsPath = rootFolder / "src" / "Build" / "Common" / "Version.props";
-    if (!File.Exists(versionPropsPath))
-        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-    var doc = XDocument.Load(versionPropsPath);
-    var root = doc.Root;
-    if (root is null)
-        return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-    // Honor the only Condition pattern used in Version.props: the standard
-    // "default if undefined" guard, e.g. Condition="'$(NetAnalyzersVersion)' == ''".
-    // For that pattern, only assign when the property is not already set
-    // (mirrors MSBuild's evaluation of a self-referential empty check).
-    // Unconditional assignments behave normally (last write wins).
-    // Anything else with a Condition is skipped to avoid silently mishandling
-    // a guard the loader doesn't understand.
-    var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    foreach (var propertyGroup in root.Elements("PropertyGroup"))
-    foreach (var element in propertyGroup.Elements())
-    {
-        var value = element.Value.Trim();
-        if (string.IsNullOrEmpty(value))
-            continue;
-
-        var name = element.Name.LocalName;
-        var condition = element.Attribute("Condition")?.Value;
-        if (string.IsNullOrWhiteSpace(condition))
-        {
-            properties[name] = value;
-            continue;
-        }
-
-        var selfDefaultGuard = $"'$({name})' == ''";
-        if (string.Equals(NormalizeCondition(condition), selfDefaultGuard, StringComparison.Ordinal))
-            properties.TryAdd(name, value);
-
-        // Unknown Condition shape: don't assume it's true.
-    }
-
-    return properties;
-
-    static string NormalizeCondition(string condition) =>
-        Regex.Replace(condition, @"\s+", " ", RegexOptions.CultureInvariant).Trim();
+    using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(rootFolder / "global.json"));
+    return document.RootElement.GetProperty("sdk").GetProperty("version").GetString()
+           ?? throw new InvalidOperationException("global.json has no sdk.version.");
 }
 
 async Task<(string Id, NuGetVersion Version)[]> GetAllReferencedNuGetPackages()
@@ -729,11 +509,9 @@ async Task<(string Id, NuGetVersion Version)[]> GetAllReferencedNuGetPackages()
             NullLogger.Instance, foundPackages, visitedPackages, CancellationToken.None).ConfigureAwait(false);
     }
 
-    // Deduplicate by package ID. For SDK-injected analyzers, honor the version
-    // pinned via Version.props so the generated configs reflect the analyzer set
-    // the SDK actually injects, even if a transitive dep pulls a newer version.
-    // For everything else, prefer the highest version to capture all analyzer rules.
-    var pinnedVersions = injectedAnalyzerVersions.ToDictionary(
+    // Deduplicate by package ID. A pinned analyzer keeps its pinned version, even if a transitive
+    // dependency pulls a newer one; for everything else, prefer the highest version to capture all rules.
+    var pinnedVersions = pinnedAnalyzerVersions.ToDictionary(
         static kvp => kvp.Key,
         static kvp => NuGetVersion.Parse(kvp.Value),
         StringComparer.OrdinalIgnoreCase);
@@ -820,11 +598,7 @@ IEnumerable<(string Id, string? Version)> GetReferencedNuGetPackages()
     {
         var version = rawVersion ?? centralPackageVersions.GetValueOrDefault(name);
         if (version is not null && version.Contains("$(", StringComparison.Ordinal))
-        {
-            version = ResolveMsBuildProperty(version, msbuildProperties);
-            if (ContainsUnresolvedProperty(version))
-                continue;
-        }
+            continue;
 
         if (!emittedKeys.Add((name, version)))
             continue;
@@ -833,7 +607,7 @@ IEnumerable<(string Id, string? Version)> GetReferencedNuGetPackages()
         yield return (name, version);
     }
 
-    foreach (var (packageId, version) in injectedAnalyzerVersions)
+    foreach (var (packageId, version) in pinnedAnalyzerVersions)
         if (emittedIds.Add(packageId))
             yield return (packageId, version);
 }
@@ -877,34 +651,6 @@ static IEnumerable<(string Name, string? Version)> ScanNuGetPackageReferences(Fu
                 ?? element.Element(element.Name.Namespace + "Version")?.Value);
         }
     }
-}
-
-static bool ContainsUnresolvedProperty(string? value) =>
-    value is not null && value.Contains("$(", StringComparison.Ordinal);
-
-static string ResolveMsBuildProperty(string value, IReadOnlyDictionary<string, string> properties)
-{
-    // Recursively expand $(...) references with a bounded depth and cycle guard.
-    const int MaxDepth = 16;
-    var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-    var current = value;
-    for (var depth = 0; depth < MaxDepth; depth++)
-    {
-        if (string.IsNullOrEmpty(current))
-            return current;
-
-        var match = Regex.Match(current, @"^\$\(([^)]+)\)$", RegexOptions.CultureInvariant);
-        if (!match.Success)
-            return current;
-
-        var propertyName = match.Groups[1].Value;
-        if (!visited.Add(propertyName) || !properties.TryGetValue(propertyName, out var resolved))
-            return current;
-
-        current = resolved;
-    }
-
-    return current;
 }
 
 static FullPath GetRootFolderPath()
@@ -991,30 +737,6 @@ static async Task<Assembly[]> GetAnalyzerReferences(string packageId, NuGetVersi
     }
 
     return [.. result];
-}
-
-// The states the package ships for its rules, or null when it ships none (docs/specs/shared-rule-set.md).
-static async Task<PackageRuleStates?> GetPackageRuleStates(string packageId, NuGetVersion version)
-{
-    using var package = await DownloadNuGetPackage(packageId, version, NullLogger.Instance, CancellationToken.None)
-        .ConfigureAwait(false);
-    var packageReader = package.PackageReader
-                        ?? throw new InvalidOperationException($"Downloaded package '{packageId}' has no reader.");
-    var path = packageReader.GetFiles().FirstOrDefault(static file =>
-        string.Equals(file.Replace('\\', '/'), PackageRuleStates.PathInPackage, StringComparison.OrdinalIgnoreCase));
-    if (path is null)
-        return null;
-
-    using var reader = new StreamReader(packageReader.GetStream(path));
-    var lines = new List<string>();
-    while (await reader.ReadLineAsync().ConfigureAwait(false) is { } line)
-        lines.Add(line);
-
-    var states = PackageRuleStates.Parse($"{packageId} {version}", lines);
-    if (states is null)
-        Console.WriteLine($"{packageId}@{version}: {PackageRuleStates.PathInPackage} decides no rule in the two states; the SDK file's lines stay.");
-
-    return states;
 }
 
 static (AnalyzerConfiguration[] Rules, string[] Unknowns) GetConfiguration(FullPath editorconfig)
@@ -1142,20 +864,6 @@ static async Task<DownloadResourceResult> DownloadNuGetPackage(string packageId,
     }
 
     return package;
-}
-
-static IEnumerable<INamespaceSymbol> GetAllNamespaces(IAssemblySymbol assembly)
-{
-    var result = new List<INamespaceSymbol>();
-    foreach (var module in assembly.Modules) ProcessNamespace(result, module.GlobalNamespace);
-
-    return result;
-
-    static void ProcessNamespace(ICollection<INamespaceSymbol> result, INamespaceSymbol ns)
-    {
-        result.Add(ns);
-        foreach (var nestedNs in ns.GetNamespaceMembers()) ProcessNamespace(result, nestedNs);
-    }
 }
 
 static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
