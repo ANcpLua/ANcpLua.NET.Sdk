@@ -294,8 +294,8 @@ Linux, Windows and macOS, and publishes from `main`. It was rewritten on 2026-12
 stays because nuget.org's trusted publishing policy names it.
 
 - A push to `main` publishes when the diff since the last release touches anything outside `docs/`,
-  `tests/`, `tools/`, `.github/`, `.config/` (the tool manifest), `renovate.json` and the agent
-  instruction files. `README.md` ships as the packages' readme, so a README change publishes too. A
+  `tests/`, `tools/`, `.github/`, `.config/` (the tool manifest), `renovate.json`, the root
+  `NuGet.config` (the templates' own `nuget.config` files ship) and the agent instruction files. `README.md` ships as the packages' readme, so a README change publishes too. A
   push that changes nothing shipped ends green with the notice "Nothing to publish".
 - The version is `VERSION` (MAJOR.MINOR) plus the number of commits since `VERSION` last changed:
   `echo "$(cat VERSION).$(git rev-list --count "$(git log -1 --format=%H -- VERSION)..HEAD")"`.

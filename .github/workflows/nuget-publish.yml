@@ -182,7 +182,7 @@ jobs:
           last=$(stable --merged HEAD)
           # Everything reaches a package except these paths.
           changed=$(git diff --name-only "${last:-$(git hash-object -t tree /dev/null)}" HEAD -- . \
-            ':!docs' ':!tests' ':!tools' ':!.github' ':!.config' ':!renovate.json' \
+            ':!docs' ':!tests' ':!tools' ':!.github' ':!.config' ':!renovate.json' ':!NuGet.config' \
             ':(exclude,glob)**/CLAUDE.md' ':(exclude,glob)**/GEMINI.md' ':(exclude,glob)**/AGENTS.md')
           if [ -z "$changed" ] && [ "$GENERATED" != true ]; then
             echo "::notice::Nothing to publish: no change since $last reaches a package."
