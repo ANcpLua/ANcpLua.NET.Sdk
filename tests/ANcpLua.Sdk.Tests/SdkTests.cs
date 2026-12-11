@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using System.Xml.Linq;
 using Meziantou.Framework;
 using NuGet.Packaging;
@@ -32,6 +33,7 @@ public abstract class SdkTests(
         "AnalysisMode",
         "EnforceCodeStyleInBuild",
         "EnablePackageValidation",
+        "RestoreEnableAnalyzerAssets",
         "RollForward",
         "GenerateSBOM",
         "_IsGitHubActions"
@@ -90,6 +92,7 @@ public abstract class SdkTests(
         result.ShouldHaveRecordedProperty("AnalysisMode", "None");
         result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("EnablePackageValidation", "true");
+        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
         result.ShouldHaveRecordedProperty("RollForward", "LatestMajor");
     }
 
@@ -964,6 +967,79 @@ public abstract class SdkTests(
         var frameworkName = PeImage.ReadTargetFrameworkName(dllPath);
         Assert.NotNull(frameworkName);
         Assert.Contains(expectedVersion.Replace("net", "v", StringComparison.Ordinal), frameworkName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Build_WhenProjectCreatedWithSdk_RecordsAnalyzerAssetsInProjectAssetsJson()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", """
+                namespace TestProject;
+
+                /// <summary>Sample class for analyzer asset validation.</summary>
+                public class Sample { }
+                """)
+            .BuildAsync();
+
+        Assert.True(result.ExitCode is 0, result.Output);
+        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "true");
+
+        var assetsText = await File.ReadAllTextAsync(
+            project.RootFolder / "obj" / "project.assets.json",
+            TestContext.Current.CancellationToken);
+        using var document = JsonDocument.Parse(assetsText);
+        var restore = document.RootElement.GetProperty("project").GetProperty("restore");
+        Assert.True(restore.TryGetProperty("restoreEnableAnalyzerAssets", out var enabled) && enabled.GetBoolean());
+
+        var target = document.RootElement.GetProperty("targets").GetProperty(Tfm.Net110);
+        var analyzerEntry = target.EnumerateObject()
+            .Single(static entry => entry.Name.StartsWith("ANcpLua.Analyzers/", StringComparison.OrdinalIgnoreCase));
+        Assert.True(analyzerEntry.Value.TryGetProperty("analyzers", out var analyzers));
+        Assert.Contains(
+            analyzers.EnumerateObject().Select(static asset => asset.Name),
+            static path => path.StartsWith("analyzers/dotnet/", StringComparison.Ordinal)
+                && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Build_WhenRestoreEnableAnalyzerAssetsIsFalse_DoesNotRecordAnalyzerAssets()
+    {
+        await using var project = CreateProject();
+        project.AddDirectoryBuildPropsFile(
+            postSdkContent: string.Empty,
+            preSdkContent: """
+                <PropertyGroup>
+                    <RestoreEnableAnalyzerAssets>false</RestoreEnableAnalyzerAssets>
+                </PropertyGroup>
+                """);
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", """
+                namespace TestProject;
+
+                /// <summary>Sample class for analyzer asset override validation.</summary>
+                public class Sample { }
+                """)
+            .BuildAsync();
+
+        Assert.True(result.ExitCode is 0, result.Output);
+        result.ShouldHaveRecordedProperty("RestoreEnableAnalyzerAssets", "false");
+
+        var assetsText = await File.ReadAllTextAsync(
+            project.RootFolder / "obj" / "project.assets.json",
+            TestContext.Current.CancellationToken);
+        using var document = JsonDocument.Parse(assetsText);
+        var restore = document.RootElement.GetProperty("project").GetProperty("restore");
+        Assert.False(restore.TryGetProperty("restoreEnableAnalyzerAssets", out var enabled) && enabled.GetBoolean());
+
+        var target = document.RootElement.GetProperty("targets").GetProperty(Tfm.Net110);
+        var analyzerEntry = target.EnumerateObject()
+            .Single(static entry => entry.Name.StartsWith("ANcpLua.Analyzers/", StringComparison.OrdinalIgnoreCase));
+        Assert.False(analyzerEntry.Value.TryGetProperty("analyzers", out _));
     }
 
     private static void AssertDebugInfoExists(IReadOnlyCollection<string> outputFiles, bool isPackOutput = false)

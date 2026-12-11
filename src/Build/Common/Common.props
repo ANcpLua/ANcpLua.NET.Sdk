@@ -32,6 +32,7 @@
 
     <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
     <RestoreSerializeGlobalProperties>true</RestoreSerializeGlobalProperties>
+    <RestoreEnableAnalyzerAssets Condition="'$(RestoreEnableAnalyzerAssets)' == ''">true</RestoreEnableAnalyzerAssets>
 
     <ReportAnalyzer>true</ReportAnalyzer>
     <Features>strict</Features>
