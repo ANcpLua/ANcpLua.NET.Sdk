@@ -8,8 +8,9 @@ in those areas.
 This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11): a consumer keeps
 `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web` in every project and names this SDK once, with
 `<Sdk Name="ANcpLua.NET.Sdk" />` in its root `Directory.Build.props`, the version pinned under
-`msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults, imports the
-shared rule set and runs two build checks. It adds no package and defines no version variables. The
+`msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults and the
+language conventions every ANcpLua repository shares, imports the shared rule set and runs two build
+checks. It adds no package and defines no version variables. The
 "code" is mostly `.props`/`.editorconfig`.
 
 ## Framework conventions
@@ -76,7 +77,8 @@ dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj    # CI: 
 and runs Rider's inspections on it, both under the shared rule set the repository dogfoods, and fails
 on any warning or error of either engine. Fix each finding as a text edit; the spec says which rules
 are on and why. No project file of this repository has a `NoWarn`, so `ref warnings` hides nothing.
-On this Mac (2026-12-11, 6.0 branch) the `ref warnings` step took 19 s and the tests 28 s for 52 tests.
+On this Mac (2026-12-11, 6.0 branch) the `ref warnings` step took 19 to 47 s and the tests 25 s to
+1 min 30 s for 52 to 56 tests, depending on what else ran.
 
 ## SDK import chain
 
@@ -84,7 +86,7 @@ On this Mac (2026-12-11, 6.0 branch) the `ref warnings` step took 19 s and the t
 global.json  msbuild-sdks: "ANcpLua.NET.Sdk": "<version>"
 Directory.Build.props  <Sdk Name="ANcpLua.NET.Sdk" />
   top    → src/Sdk/Sdk.props
-             ├─ Build/Common/Common.props        # build and restore defaults, CI detection
+             ├─ Build/Common/Common.props        # build and restore defaults, language conventions, CI detection
              └─ Config/Rules.props               # the shared rule set
   bottom → src/Sdk/Sdk.targets
              └─ Build/Enforcement/Enforcement.props   # the two build checks (targets)
@@ -100,7 +102,9 @@ reaches every project under that `Directory.Build.props`, also one that is not C
 ## Core defaults
 
 Set in `src/Build/Common/Common.props`, each with `Condition="'$(X)' == ''"`, so a project that sets the
-property keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`).
+property keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`). The first
+seven are build and restore defaults; the rest are the language conventions all nine consumer
+repositories share, kept here on the coordinator's call of 2026-12-11 so no repository restates them.
 
 | Property | Value | Notes |
 |----------|-------|-------|
@@ -111,11 +115,16 @@ property keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwn
 | `ContinuousIntegrationBuild` | `true` | when a build service's variable is set (`CI`, `GITHUB_ACTIONS`, `TF_BUILD` and others) |
 | `Features` | `strict` | compiler checks that are off by default (CS7023) |
 | `ReportAnalyzer` | `true` | |
+| `LangVersion` | `latest` | also for `netstandard2.0` analyzers and generators, which would get C# 7.3 |
+| `Nullable`, `ImplicitUsings` | `enable` | |
+| `GenerateDocumentationFile` | `true` | the rule set turns CS1591, CS1573 and CA1014 off with keys, not a `NoWarn` |
+| `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` | when `ContinuousIntegrationBuild` is `true` or `-c Release` is passed |
 
 `src/Config/Rules.props` sets `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` (both `true`),
-`AnalysisLevel` `latest` and `AnalysisMode` `None`. Anything else a project needs (`TargetFramework`,
-`Nullable`, `LangVersion`, `TreatWarningsAsErrors`, packages) belongs to the consumer since 6.0; a
-default that holds for every C# project of every ANcpLua repository can come back here.
+`AnalysisLevel` `latest` and `AnalysisMode` `None`. What differs between repositories stays in them:
+`TargetFramework`, packages, global usings, `AllowUnsafeBlocks`, `RollForward`, `PackAsTool`, package
+metadata, container settings. A setting that holds for every C# project of every ANcpLua repository
+can come here.
 
 `src/Build/Enforcement/Enforcement.props` fails the build on a .NET SDK older than 11.0.100 and on a
 `Microsoft.NET.Test.Sdk` reference in a project with `UseMicrosoftTestingPlatform=true`.
@@ -163,7 +172,7 @@ src/
   ANcpLua.NET.Sdk[.Templates].csproj / .nuspec   # the packaging projects
   Sdk/             # Sdk.props, Sdk.targets: the entry points (hand-written)
   Build/
-    Common/        # Common.props: build and restore defaults
+    Common/        # Common.props: build and restore defaults, language conventions
     Enforcement/   # Enforcement.props: the two build checks
   Config/          # Rules.props (the shared rule set's entry), Rider.editorconfig, Global.editorconfig,
                    #   Compiler.editorconfig and Analyzer.*.editorconfig (GENERATED — see tools/),

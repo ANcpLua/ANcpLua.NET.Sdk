@@ -19,7 +19,7 @@ dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --filter-
 
 `SdkProjectBuilder` writes a consumer in the 6.0 shape: `global.json` with the packed version under
 `msbuild-sdks`, a `Directory.Build.props` with `<Sdk Name="ANcpLua.NET.Sdk" />`, and a project on
-`Microsoft.NET.Sdk` with `ImplicitUsings` and `Nullable` on:
+`Microsoft.NET.Sdk` that sets nothing the SDK sets (so `ImplicitUsings` and `Nullable` come from the SDK):
 
 ```csharp
 await using var project = SdkProjectBuilder.Create(fixture);
@@ -39,7 +39,7 @@ without the SDK, as a baseline; `RunDotnetAsync` runs any `dotnet` command (rest
 
 | Class            | Purpose |
 |------------------|---------|
-| `SdkTests`       | The defaults, a project's own value, CI detection, analyzer assets, an `.esproj` next to a C# project, the VSTest check, and code-style behaviour in Debug and Release |
+| `SdkTests`       | The defaults and language conventions, a project's own value, warnings as errors in CI and Release, `LangVersion` in a `netstandard2.0` project, analyzer assets, an `.esproj` next to a C# project, the VSTest check, and code-style behaviour in Debug and Release |
 | `RuleSetTests`   | The shared rule set: every Rider inspection decided, a fix or a reason on every rule, each key once, and the set reaching projects on `Microsoft.NET.Sdk` and `.Web` (`docs/specs/shared-rule-set.md`) |
 | `TemplatesTests` | The templates package: its files, the stamped versions, and a scaffolded solution that builds against the packed SDK |
 

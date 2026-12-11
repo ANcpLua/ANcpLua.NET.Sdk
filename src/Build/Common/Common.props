@@ -1,6 +1,8 @@
 <Project>
   <!--
-    Build and restore defaults that hold for any C# project. The Sdk element reaches every project under
+    Build and restore defaults and the language conventions that hold for every C# project of every
+    ANcpLua repository. Global usings, AllowUnsafeBlocks, RollForward, packaging and container settings
+    differ between repositories and stay in them. The Sdk element reaches every project under
     Directory.Build.props, also one that is not C#: nami's JavaScript project nami.mcp.esproj failed its
     restore with NU1012 when a C# setting reached it (2026-12-10). So each group is for .csproj only.
     A project keeps a value it sets itself: its file comes after Directory.Build.props, and each default
@@ -19,6 +21,18 @@
     <ReportAnalyzer Condition="'$(ReportAnalyzer)' == ''">true</ReportAnalyzer>
   </PropertyGroup>
 
+  <!-- The language conventions every ANcpLua repository uses, so that no repository restates them.
+       LangVersion latest also reaches netstandard2.0 projects (analyzers, generators), which would
+       otherwise compile as C# 7.3. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <LangVersion Condition="'$(LangVersion)' == ''">latest</LangVersion>
+    <Nullable Condition="'$(Nullable)' == ''">enable</Nullable>
+    <ImplicitUsings Condition="'$(ImplicitUsings)' == ''">enable</ImplicitUsings>
+    <!-- The rule set turns the documentation warnings (CS1591, CS1573, CA1014) off with keys a
+         repository's .editorconfig can override; a NoWarn here would win over that key. -->
+    <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == ''">true</GenerateDocumentationFile>
+  </PropertyGroup>
+
   <!-- ContinuousIntegrationBuild on the build services that set one of these variables. -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(ContinuousIntegrationBuild)' == ''">
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
@@ -33,5 +47,14 @@
     <ContinuousIntegrationBuild Condition="'$(BUILD_ID)' != '' AND '$(PROJECT_ID)' != ''">true</ContinuousIntegrationBuild>
     <ContinuousIntegrationBuild Condition="'$(TEAMCITY_VERSION)' != ''">true</ContinuousIntegrationBuild>
     <ContinuousIntegrationBuild Condition="'$(JB_SPACE_API_URL)' != ''">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- A warning fails a CI or Release build; a Debug build on a laptop keeps it a warning. After the CI
+       detection above, so a build service's build sees ContinuousIntegrationBuild. Configuration counts
+       when it is passed with -c; a project's own default comes later. MSBuildTreatWarningsAsErrors does
+       the same for warnings of MSBuild tasks and targets, as 5.x did. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND ('$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release')">
+    <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == ''">true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == ''">true</MSBuildTreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

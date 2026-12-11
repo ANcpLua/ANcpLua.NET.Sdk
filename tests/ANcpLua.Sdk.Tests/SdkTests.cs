@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 
 namespace ANcpLua.Sdk.Tests;
 
@@ -8,7 +9,7 @@ namespace ANcpLua.Sdk.Tests;
 /// </summary>
 public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 {
-    // The defaults of Build/Common/Common.props and the properties of Config/Rules.props.
+    // The defaults and language conventions of Build/Common/Common.props and the properties of Config/Rules.props.
     private static readonly string[] s_defaults =
     [
         "RestoreEnableAnalyzerAssets",
@@ -18,11 +19,28 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         "Features",
         "ReportAnalyzer",
         "ContinuousIntegrationBuild",
+        "LangVersion",
+        "Nullable",
+        "ImplicitUsings",
+        "GenerateDocumentationFile",
+        "TreatWarningsAsErrors",
+        "MSBuildTreatWarningsAsErrors",
         "EnableNETAnalyzers",
         "EnforceCodeStyleInBuild",
         "AnalysisLevel",
         "AnalysisMode"
     ];
+
+    // An unused private member: IDE0051, a rule the set turns on.
+    private const string UnusedPrivateMember = """
+        namespace Consumer;
+
+        /// <summary>Sample.</summary>
+        public sealed class Sample
+        {
+            private static int Unused() => 1;
+        }
+        """;
 
     // An analyzer package the SDK does not add: its analyzers reach project.assets.json only with
     // RestoreEnableAnalyzerAssets.
@@ -47,6 +65,12 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         result.ShouldHaveRecordedProperty("Features", "strict");
         result.ShouldHaveRecordedProperty("ReportAnalyzer", "true");
         result.ShouldHaveRecordedProperty("ContinuousIntegrationBuild", null);
+        result.ShouldHaveRecordedProperty("LangVersion", "latest");
+        result.ShouldHaveRecordedProperty("Nullable", "enable");
+        result.ShouldHaveRecordedProperty("ImplicitUsings", "enable");
+        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "true");
+        // A Debug build without CI keeps warnings as warnings: Microsoft.NET.Sdk's own false.
+        result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
         result.ShouldHaveRecordedProperty("EnableNETAnalyzers", "true");
         result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("AnalysisLevel", "latest");
@@ -64,6 +88,11 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
             .WithProperty("Deterministic", "false")
             .WithProperty("ReportAnalyzer", "false")
             .WithProperty("ContinuousIntegrationBuild", "false")
+            .WithProperty("LangVersion", "13")
+            .WithProperty("Nullable", "disable")
+            .WithProperty("ImplicitUsings", "disable")
+            .WithProperty("GenerateDocumentationFile", "false")
+            .WithProperty("TreatWarningsAsErrors", "false")
             .WithPackage(AnalyzerPackage, AnalyzerPackageVersion)
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
@@ -73,8 +102,15 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         result.ShouldHaveRecordedProperty("Deterministic", "false");
         result.ShouldHaveRecordedProperty("ReportAnalyzer", "false");
         result.ShouldHaveRecordedProperty("ContinuousIntegrationBuild", "false");
+        result.ShouldHaveRecordedProperty("LangVersion", "13");
+        result.ShouldHaveRecordedProperty("Nullable", "disable");
+        result.ShouldHaveRecordedProperty("ImplicitUsings", "disable");
+        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "false");
+        // On GitHub Actions the SDK would set true; the project's false stays.
+        result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
         // The defaults it does not set stay.
         result.ShouldHaveRecordedProperty("RestoreUseStaticGraphEvaluation", "true");
+        result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", "true");
 
         using var assets = await ReadAssetsAsync(project);
         var restore = assets.RootElement.GetProperty("project").GetProperty("restore");
@@ -106,16 +142,93 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     }
 
     [Fact]
-    public async Task Build_OnGitHubActions_IsAContinuousIntegrationBuild()
+    public async Task Build_OnGitHubActions_IsAContinuousIntegrationBuildThatTreatsWarningsAsErrors()
     {
-        await using var project = CreateProject("ContinuousIntegrationBuild");
+        await using var project = CreateProject("ContinuousIntegrationBuild", "TreatWarningsAsErrors", "MSBuildTreatWarningsAsErrors");
 
         var result = await project
             .WithOutputType(Val.Library)
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
 
-        result.ShouldSucceed().ShouldHaveRecordedProperty("ContinuousIntegrationBuild", "true");
+        result.ShouldSucceed();
+        result.ShouldHaveRecordedProperty("ContinuousIntegrationBuild", "true");
+        result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "true");
+        result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", "true");
+    }
+
+    [Fact]
+    public async Task Build_InRelease_TurnsACompilerWarningIntoAnError()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", UnusedPrivateMember)
+            .BuildAsync(["--configuration", "Release"]);
+
+        Assert.True(result.HasError("IDE0051"), result.Output);
+        Assert.NotEqual(0, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task Build_InRelease_TurnsAnMSBuildWarningIntoAnError()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .WithAdditionalProjectElement(CustomWarningTarget())
+            .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
+            .BuildAsync(["--configuration", "Release"]);
+
+        Assert.True(result.OutputContains("error : CustomWarning"), result.Output);
+        Assert.NotEqual(0, result.ExitCode);
+    }
+
+    [Fact]
+    public async Task Build_InDebugWithoutCi_KeepsWarningsAsWarnings()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .WithAdditionalProjectElement(CustomWarningTarget())
+            .AddSource("Sample.cs", UnusedPrivateMember)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldHaveWarning("IDE0051");
+        Assert.True(result.OutputContains("warning : CustomWarning"), result.Output);
+    }
+
+    /// <summary>
+    ///     LangVersion reaches a netstandard2.0 project, which would otherwise compile as C# 7.3: analyzer and generator
+    ///     projects of ANcpLua.Analyzers and ErrorOrX target it.
+    /// </summary>
+    [Fact]
+    public async Task Build_NetStandard20Library_CompilesWithTheLatestLanguageVersion()
+    {
+        await using var project = CreateProject("LangVersion", "Nullable", "ImplicitUsings");
+
+        var result = await project
+            .WithTargetFramework(Tfm.NetStandard20)
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", """
+                namespace Consumer;
+
+                /// <summary>A file-scoped namespace (C# 10), a nullable annotation and a collection expression (C# 12).</summary>
+                public static class Sample
+                {
+                    /// <summary>Values.</summary>
+                    public static int[] Values(string? name) => name is null ? [] : [name.Length];
+                }
+                """)
+            .BuildAsync();
+
+        result.ShouldSucceed();
+        result.ShouldHaveRecordedProperty("LangVersion", "latest");
+        result.ShouldHaveRecordedProperty("Nullable", "enable");
+        result.ShouldHaveRecordedProperty("ImplicitUsings", "enable");
     }
 
     [Fact]
@@ -348,6 +461,11 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         Assert.False(result.HasError("CA1708"));
         Assert.False(result.HasWarning("CA1708"));
     }
+
+    // A target that reports an MSBuild warning before Build.
+    private static XElement CustomWarningTarget() =>
+        new("Target", new XAttribute("Name", "Custom"), new XAttribute("BeforeTargets", "Build"),
+            new XElement("Warning", new XAttribute("Text", "CustomWarning")));
 
     private static async Task<JsonDocument> ReadAssetsAsync(SdkProjectBuilder project)
     {

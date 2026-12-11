@@ -4,8 +4,9 @@
 
 # ANcpLua.NET.Sdk
 
-An additional MSBuild SDK for C# projects: build and restore defaults, the shared rule set for the
-compiler, the .NET analyzers and Rider, and two build checks. Every project keeps `Microsoft.NET.Sdk`
+An additional MSBuild SDK for C# projects: build and restore defaults, the language conventions of
+the ANcpLua repositories, the shared rule set for the compiler, the .NET analyzers and Rider, and two
+build checks. Every project keeps `Microsoft.NET.Sdk`
 or `Microsoft.NET.Sdk.Web`; a repository names ANcpLua.NET.Sdk once, in its root
 `Directory.Build.props`. The SDK adds no package to a project and defines no version variables.
 
@@ -58,10 +59,15 @@ as it would without the SDK.
 | `ContinuousIntegrationBuild` | `true` on a build service (`CI`, `GITHUB_ACTIONS`, `TF_BUILD` and others) | |
 | `Features` | `strict` | compiler checks that are off by default, such as CS7023 |
 | `ReportAnalyzer` | `true` | analyzer timings in the binary log |
+| `LangVersion` | `latest` | also in `netstandard2.0` projects, which would otherwise compile as C# 7.3 |
+| `Nullable`, `ImplicitUsings` | `enable` | |
+| `GenerateDocumentationFile` | `true` | the rule set turns the documentation warnings off |
+| `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` in CI and in `-c Release` | a Debug build on a laptop keeps warnings as warnings |
 | `EnableNETAnalyzers`, `EnforceCodeStyleInBuild` | `true` | the rule set, below |
 | `AnalysisLevel`, `AnalysisMode` | `latest`, `None` | the rule set, below |
 
-Each of the first seven applies only while the property is empty. The build stops with a `POLICY:` error
+Each property above the rule set's applies only while it is empty, so a project or the rest of
+`Directory.Build.props` can set its own value. The build stops with a `POLICY:` error
 on a .NET SDK older than 11.0.100 and on a `Microsoft.NET.Test.Sdk` reference in a project with
 `UseMicrosoftTestingPlatform` set to `true`.
 
@@ -100,7 +106,7 @@ Gone in 6.0: the packages `ANcpLua.NET.Sdk.Web` and `ANcpLua.NET.Sdk.Test`; the 
 Microsoft.CodeAnalysis.BannedApiAnalyzers with `BannedSymbols.txt`, Microsoft.Sbom.Targets,
 AwesomeAssertions and its analyzers, xunit.v3.mtp-v2, the Microsoft.Testing.Extensions packages,
 GitHubActionsTestLogger, Microsoft.CodeAnalysis.CSharp for analyzer and generator projects); and the
-defaults listed in step 4. The checks for PolySharp, FluentAssertions,
+settings listed in step 4. The checks for PolySharp, FluentAssertions,
 `DisableTransitiveProjectReferences` and central package management are gone too.
 
 1. **global.json.** Under `msbuild-sdks`, keep one entry, `"ANcpLua.NET.Sdk": "6.0.0"`, and remove
@@ -113,23 +119,12 @@ defaults listed in step 4. The checks for PolySharp, FluentAssertions,
 3. **Project files.** `Sdk="ANcpLua.NET.Sdk"` becomes `Sdk="Microsoft.NET.Sdk"`, `ANcpLua.NET.Sdk.Web`
    becomes `Microsoft.NET.Sdk.Web`, and `ANcpLua.NET.Sdk.Test` becomes `Microsoft.NET.Sdk` with
    `<OutputType>Exe</OutputType>`, `<IsTestProject>true</IsTestProject>` and `<IsPackable>false</IsPackable>`.
-4. **Properties 5.x set.** Add to the root `Directory.Build.props`, after the `Sdk` element, what the
-   repository relied on. Without `ImplicitUsings` a project also loses `System` and `System.Linq`, and
-   without `LangVersion` a `netstandard2.0` project builds as C# 7.3:
+4. **Settings 5.x made that 6.0 leaves to the repository.** The SDK still sets `LangVersion`,
+   `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile` and warnings as errors in CI and Release.
+   Add to the root `Directory.Build.props`, after the `Sdk` element, only what the repository relied on
+   of the rest; the global usings were the common case:
 
    ```xml
-   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
-     <LangVersion>latest</LangVersion>
-     <Nullable>enable</Nullable>
-     <ImplicitUsings>enable</ImplicitUsings>
-     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-   </PropertyGroup>
-   <PropertyGroup Condition="'$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release'">
-     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-     <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
-     <WarningsAsErrors>$(WarningsAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
-   </PropertyGroup>
    <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
      <Using Include="System.Diagnostics.CodeAnalysis" />
      <Using Include="System.Globalization" />
@@ -137,15 +132,16 @@ defaults listed in step 4. The checks for PolySharp, FluentAssertions,
    </ItemGroup>
    ```
 
-   5.x also set, and 6.0 no longer sets: `TargetFramework` `net11.0` for a project that named none
-   (name it in the project); `ManagePackageVersionsCentrally` and `CentralPackageTransitivePinningEnabled`
-   (put them in `Directory.Packages.props`); `NuGetAudit` with mode `all` and level `low`;
-   `RollForward` `LatestMajor` and `PackAsTool` for executables; `EnforceExtendedAnalyzerRules` for
-   projects named `*Analyzer*` or `*Generator*`; and for packages `DebugType`, `IncludeSymbols` with
-   `snupkg`, `EmbedAllSources`, `EmbedUntrackedSources`, `PublishRepositoryUrl`, `EnablePackageValidation`,
-   the README and LICENSE files, `Authors`, `Company` and `PackageLicenseExpression` for projects named
-   `ANcpLua*`, an SBOM in CI, and on GitHub Actions a version from the tag or `-build-<sha>` and the
-   container registry settings of web projects.
+   5.x also set, and 6.0 no longer sets: `AllowUnsafeBlocks`; `TargetFramework` `net11.0` for a
+   project that named none (name it in the project); `ManagePackageVersionsCentrally` and
+   `CentralPackageTransitivePinningEnabled` (put them in `Directory.Packages.props`); `NuGetAudit` with
+   mode `all` and level `low`, and `NU1900` to `NU1904` as errors in CI and Release (warnings as errors
+   covers them unless a project turns that off); `RollForward` `LatestMajor` and `PackAsTool` for
+   executables; `EnforceExtendedAnalyzerRules` for projects named `*Analyzer*` or `*Generator*`; and for
+   packages `DebugType`, `IncludeSymbols` with `snupkg`, `EmbedAllSources`, `EmbedUntrackedSources`,
+   `PublishRepositoryUrl`, `EnablePackageValidation`, the README and LICENSE files, `Authors`, `Company`
+   and `PackageLicenseExpression` for projects named `ANcpLua*`, an SBOM in CI, and on GitHub Actions a
+   version from the tag or `-build-<sha>` and the container registry settings of web projects.
 5. **Directory.Packages.props.** A `$(…Version)` variable that came from the SDK's `Version.props` is
    empty now; write the version instead. The values in 5.1.25 were `RoslynVersion` and
    `RoslynAnalyzersVersion` 5.12.0, `DotNetRuntimeVersion` and `MicrosoftExtensionsVersion` 11.0.1,
@@ -183,8 +179,10 @@ defaults listed in step 4. The checks for PolySharp, FluentAssertions,
    and `Version.props` among a project's `AdditionalFiles`, which 5.x added and 6.0 does not.
 6. **Check.** `dotnet msbuild <project> -getProperty:AnalysisMode` prints `None` for a project the SDK
    reaches. Then run the repository's gate with `-c Release`. A repository that referenced the SDK as a
-   package gets the seven defaults for the first time; `Features` `strict` can report compiler warnings
-   that were silent before, such as CS7023.
+   package gets the defaults and the language conventions for the first time where it did not set them
+   itself: `Nullable` can report nullable warnings, `ImplicitUsings` can make a type name ambiguous,
+   `Features` `strict` can report compiler warnings that were silent before (such as CS7023), and
+   warnings fail CI and Release builds.
 
 ## Related
 

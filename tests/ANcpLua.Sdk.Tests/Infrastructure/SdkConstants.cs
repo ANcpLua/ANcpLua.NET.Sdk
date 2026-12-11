@@ -9,6 +9,7 @@ public readonly record struct NuGetReference(string Name, string Version);
 
 public static class Tfm
 {
+    public const string NetStandard20 = "netstandard2.0";
     public const string Net110 = "net11.0";
 }
 

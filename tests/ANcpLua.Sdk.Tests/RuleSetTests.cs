@@ -117,8 +117,8 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
         result.ShouldSucceed().ShouldHaveWarning("IDE0051");
         result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("AnalysisMode", "None");
-        // Microsoft.NET.Sdk's own values: the SDK sets neither since 6.0.
-        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "false");
+        // The SDK writes documentation files; it turns warnings into errors only in CI and Release.
+        result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "true");
         result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
     }
 
@@ -192,8 +192,7 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
     }
 
     // CS1591 for the undocumented type, CS1573 for the parameter without a param tag; any assembly
-    // without CLSCompliant is CA1014. Each is reported only where a documentation file is written, which a
-    // project turns on itself since 6.0.
+    // without CLSCompliant is CA1014. Each is reported only where a documentation file is written.
     private const string UndocumentedCode = """
         namespace Consumer;
 
@@ -205,7 +204,7 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
         }
         """;
 
-    /// <summary>A10: the set's keys turn the documentation warnings off in a project that writes a documentation file.</summary>
+    /// <summary>A10: the set's keys turn the documentation warnings off in a project on the SDK, which writes documentation files.</summary>
     [Fact]
     public async Task Sdk_TurnsTheDocumentationWarningsOffThroughTheSet()
     {
@@ -213,7 +212,6 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
 
         var result = await project
             .WithOutputType(Val.Library)
-            .WithProperty("GenerateDocumentationFile", "true")
             .RecordProperties("GenerateDocumentationFile")
             .AddSource("Sample.cs", UndocumentedCode)
             .BuildAsync(["--configuration", "Debug"]);
@@ -227,7 +225,6 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
     public async Task RepositoryGlobalConfig_TurnsTheDocumentationWarningsOn()
     {
         await using var project = SdkProjectBuilder.Create(Fixture);
-        project.WithProperty("GenerateDocumentationFile", "true");
         project.AddFile(".globalconfig", """
             is_global = true
             global_level = 100

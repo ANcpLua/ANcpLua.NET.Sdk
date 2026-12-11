@@ -37,7 +37,7 @@ Terms used below:
 - Fixing a repository's findings and switching its gate on (PRD R11): one repository at a time,
   after this set.
 - Whether a warning fails a build. `TreatWarningsAsErrors` stays where it is: in each repository's
-  gate and `Directory.Build.props` (this SDK also set it for CI and Release builds until 5.1).
+  gate, and in this SDK for CI and Release builds.
 - Rider's suggestions and hints. No gate counts them (PRD R3), so they keep Rider's defaults.
 - Cosmetic rewrites: formatting, unused usings, redundant qualifiers and casts, `var`, braces. Rider's
   cleanup applies them without a diagnosis (PRD R7, `ref cleanup`); none of them is a warning here.
@@ -250,8 +250,8 @@ the version in `global.json`:
 "msbuild-sdks": { "ANcpLua.NET.Sdk": "6.0.0" }
 ```
 
-MSBuild imports the SDK's `Sdk.props` at the top of that file; it imports the build defaults of
-`Build/Common/Common.props` and `Rules.props`. Both come before the project file, so a project can
+MSBuild imports the SDK's `Sdk.props` at the top of that file; it imports the build defaults and
+language conventions of `Build/Common/Common.props` and `Rules.props`. Both come before the project file, so a project can
 still change what they set. The projects keep `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web`.
 
 An `Sdk` element takes no condition and reaches every project under the file, not only the C# ones.
@@ -368,8 +368,8 @@ depends on `global_level`.
 
 When a project on `Microsoft.NET.Sdk` is under a `Directory.Build.props` with the ANcpLua.NET.Sdk
 `Sdk` element and is built in Debug without `CI`, then the build reports IDE0051 for an unused private
-member, `AnalysisMode` is `None`, and `GenerateDocumentationFile` and `TreatWarningsAsErrors` keep
-Microsoft.NET.Sdk's `false`.
+member as a warning, `AnalysisMode` is `None`, `GenerateDocumentationFile` is `true`, and
+`TreatWarningsAsErrors` keeps Microsoft.NET.Sdk's `false`.
 
 **Proof:** `RuleSetTests.SdkElement_OnMicrosoftNetSdk_AppliesTheRuleSetInADebugBuildWithoutCi` passes
 (2026-12-11). With the published package 4.2.1 from nuget.org (2026-12-10), a project on
@@ -493,9 +493,8 @@ C# source.
 
 ### A10
 
-When a project writes a documentation file (`GenerateDocumentationFile`, which the SDK turned on until
-5.1 and a project sets itself since 6.0), then the build reports none of CS1591, CS1573 and CA1014 for
-code that has all three; and when the repository's own `.globalconfig` sets the three to `warning`, the
+When a project uses the SDK, which writes documentation files, then the build reports none of CS1591,
+CS1573 and CA1014 for code that has all three; and when the repository's own `.globalconfig` sets the three to `warning`, the
 build reports all three, because no `NoWarn` of the SDK wins over the key.
 
 **Proof:** `RuleSetTests.Sdk_TurnsTheDocumentationWarningsOffThroughTheSet` and

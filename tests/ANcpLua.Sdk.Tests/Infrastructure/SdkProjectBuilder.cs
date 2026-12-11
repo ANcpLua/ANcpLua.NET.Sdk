@@ -27,11 +27,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
     private readonly List<NuGetReference> _packages = [];
     private readonly List<(string Name, string Content)> _sourceFiles = [];
     private readonly List<XElement> _additionalProjectElements = [];
-    private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal)
-    {
-        ["ImplicitUsings"] = "enable",
-        ["Nullable"] = "enable"
-    };
+    private readonly Dictionary<string, string> _properties = new(StringComparer.Ordinal);
     private readonly HashSet<string> _propertiesToRecord = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, string> _msbuildSdks = new(StringComparer.Ordinal);
 
