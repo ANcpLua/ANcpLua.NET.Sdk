@@ -171,7 +171,7 @@ async Task GenerateEditorConfigForCompilerAnalyzers()
         else
             sb.AppendLine();
 
-        foreach (var rule in rules.OrderBy(static rule => rule.Id))
+        foreach (var rule in rules.OrderBy(static rule => rule.Id, StringComparer.Ordinal))
         {
             var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
             // The shared rule set is curated: a rule this file does not know yet stays off until
@@ -422,7 +422,7 @@ async Task GenerateEditorConfigForAnalyzers()
             else
                 sb.AppendLine();
 
-            foreach (var rule in rules.OrderBy(static rule => rule.Id))
+            foreach (var rule in rules.OrderBy(static rule => rule.Id, StringComparer.Ordinal))
             {
                 var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
                 // Curated packages: a new rule stays off until someone decides it. Other packages
