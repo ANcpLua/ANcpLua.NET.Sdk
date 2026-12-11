@@ -135,8 +135,8 @@ IDE0059 (both seen in the probe).
 
 Two places where Rider owns a concern although an analyzer exists, each with its reason in the file:
 unconditional recursion (`FunctionRecursiveOnAllPaths` covers every function, CA2011 only property
-accessors), and dead conditions (`ConditionIsAlwaysTrueOrFalse` and two more; CA1508's one finding
-on nami was wrong, see A8).
+accessors), and dead conditions (`ConditionIsAlwaysTrueOrFalse` and two more; CA1508's 17 findings
+in eleven repositories were all wrong, see A8).
 
 ### The curation by family
 
@@ -216,14 +216,14 @@ now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
 | Reviews | CA2100, CA3001 to CA3012, most of CA5350 to CA5405 | they ask for a security review, which no text edit settles |
 | Legacy API families | CA2300 to CA2362 | BinaryFormatter, DataSet and their kind, which .NET 9 and later no longer ship or mark obsolete |
 | Depends on intent | CA1308, CA1812, CA1849, CA2007 | the right fix depends on what the code is for |
-| Wrong on nami | CA1508, CA2025, CA2213 | 8 of their 9 findings on nami had no right fix (A8 has the cases) |
+| Wrong in most findings | CA1508, CA2025, CA2213 | in eleven repositories 32 of their 33 findings had no right fix (A8) |
 
-**Rider, 102 on, 239 off** (of the 341 C# inspections that jb 2026.3.1 reports as a warning or an
+**Rider, 103 on, 238 off** (of the 341 C# inspections that jb 2026.3.1 reports as a warning or an
 error by default, not counting its copies of compiler warnings).
 
 | Family | Count | State | Reason |
 | --- | --- | --- | --- |
-| Defects only Rider finds: data-flow results (a condition that is always true, a pattern that never matches, unreachable code, integer ranges), lock order and double-checked locking, `using` misuse, wrong equality in records, iterator and async-iterator results that nobody reads, collections that are only written or only read, suspicious casts, string sorting by the machine's culture | 102 | on | each has a fix line in `Rider.editorconfig` |
+| Defects only Rider finds: data-flow results (a condition that is always true, a pattern that never matches, unreachable code, integer ranges), lock order and double-checked locking, `using` misuse, wrong equality in records, iterator and async-iterator results that nobody reads, collections that are only written or only read, positional properties of records that nothing reads, suspicious casts, string sorting by the machine's culture | 103 | on | each has a fix line in `Rider.editorconfig` |
 | Equivalent rewrites: `Redundant*`, empty declarations, `partial` with one part | 82 | off | cosmetic; cleanup applies them |
 | Owned by the build | 52 | off | each names the compiler or analyzer rule that owns it |
 | JetBrains.Annotations checks | 29 | off | they need attributes the set does not use; nullable reference types own nullness |
@@ -233,7 +233,6 @@ error by default, not counting its copies of compiler warnings).
 | Conventions | 10 | off | for example `CheckNamespace` |
 | Naming and shadowing | 9 | off | the fix is a rename |
 | Closures | 2 | off | `AccessToDisposedClosure` and `AccessToModifiedClosure` have no text fix where the capture is meant: on nami 12 of 12 and 3 of 3 findings were lambdas a test runs at once or flags it sets on purpose |
-| Positional properties of records | 1 | off | `NotAccessedPositionalProperty.Local` (on until 2026-12-11) counts no read by record equality or by comparison through reflection. In ErrorOrX's tests 7 of 7 findings had no right fix: `Person.Name` in five test classes and `TestPerson.Name` and `TestPerson.Age`, which the tests compare through record equality and `BeEquivalentTo`, and in `ErrorOr.EqualityTests` the names tell two values apart (ErrorOrX `b8d4d3a`, 2026-12-10). In ANcpLua.Roslyn.Utilities 2 of 2 had one: an assertion that reads the names instead of comparing with new records, and a parameter that nothing passed or read (its `e33b5d8`). 7 of 9 fail criterion 3; `.Global` was off already |
 | The rest | 16 | off | signature changes, nullable annotations trusted at a boundary, performance preferences, XML documentation, and single cases named in the file |
 
 ### How a repository includes the set
@@ -439,23 +438,33 @@ Before, by rule: `RedundantNameQualifier` 48, `RedundantUsingDirective` 29, `Acc
 With the set, 41 findings: IDE0370 16, IDE0062 6, CA2025 4, CA2213 4, IDE0251 3, IDE0051 2, IDE0060
 2, CA1508 1, IDE0066 1 from the build, and `UsingStatementResourceInitialization` 2 from Rider alone.
 
-Three rules were on in that run and are off since, because 8 of their 9 findings had no right fix:
+Three rules were on in that run, CA1508, CA2025 and CA2213, and are off since. Their evidence, and
+that of `NotAccessedPositionalProperty.Local`, is the measurement of 2026-12-11; a rerun replaces it.
+In a worktree of each of eleven repositories (nami, ancplua-fprog, ANcpLua.Roslyn.Utilities, ErrorOrX,
+ANcpLua.Analyzers, Paperless, dotcov, ancplua-task-engine, csharp15, ANcpLua.NET.Sdk, and RefTrace,
+which takes no rule set and got the four keys alone), a `[*.cs]` section appended to the root
+`.editorconfig` set the four keys to `warning`, and `ref warnings -c Release --json` (RefTrace 0.19.0,
+jb 2026.3.1) listed the findings. The same keys in a `.globalconfig` with `global_level` 1000 did not
+change jb's answer for the Rider key.
 
-- CA1508, 1 finding: it called `unusable is null` always true in a `catch` block of
-  `DuckDbStore.cs`, although a `finally` block inside the `try` assigns the variable first. Deleting
-  the check would cancel a call whose writer has stopped. Rider's `ConditionIsAlwaysTrueOrFalse` did
-  not report the line and owns dead conditions since.
-- CA2025, 4 findings: tasks that the code stores, or awaits a few lines later while the object is
-  still alive.
-- CA2213, 4 findings: one field is a `TextWriter` that the caller owns or `Console.Error`, two are
-  disposed through a helper method, one (`SemaphoreSlim`) is a real miss.
+| Rule | Findings | With a right fix | State |
+| --- | --- | --- | --- |
+| CA1508 | nami 1, ancplua-fprog 16 | 0 | off |
+| CA2025 | nami 4, dotcov 2, RefTrace 4 | 0 | off |
+| CA2213 | nami 4, dotcov 2 | 1 | off |
+| `NotAccessedPositionalProperty.Local` | ErrorOrX 7 | 6 | on |
 
-The other 32 findings were all fixed by text edits: 16 `!` deleted, `static` added to 6 local
-functions, `readonly` to 3 struct members, 2 unused members deleted, 2 parameters of a method that
-gRPC calls by reflection renamed to `_` and `_1`, 1 `switch` statement rewritten as an expression,
-and 2 object initializers on a `using` declaration turned into assignments. The second run reported
-no warning from either engine and no note that the first had not reported; the 16 deleted `!`
-produced no nullable warning.
+The other six repositories reported none of the four; each rule's line in its file names the cases.
+In ErrorOrX's worktree the six deletions compiled, the 315 tests of ErrorOrX.Tests passed, and a
+second run reported only the seventh finding: `Person.Name` in `ErrorOr.EqualityTests`, whose tests
+tell two records apart by it.
+
+In the nami run of 2026-12-09 the other 32 findings were all fixed by text edits: 16 `!` deleted,
+`static` added to 6 local functions, `readonly` to 3 struct members, 2 unused members deleted, 2
+parameters of a method that gRPC calls by reflection renamed to `_` and `_1`, 1 `switch` statement
+rewritten as an expression, and 2 object initializers on a `using` declaration turned into
+assignments. The second run reported no warning from either engine and no note that the first had not
+reported; the 16 deleted `!` produced no nullable warning.
 
 What nobody reports under the set although Rider did before, 4 of the 156, because the analyzer
 that owns the concern is narrower than Rider's inspection: an unused private method of a

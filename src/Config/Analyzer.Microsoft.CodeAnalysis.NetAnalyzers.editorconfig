@@ -428,7 +428,7 @@ dotnet_diagnostic.CA1507.severity = warning
 # CA1508: Avoid dead conditional code
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1508
 # Enabled: False, Severity: warning
-# Off: Rider's ConditionIsAlwaysTrueOrFalse owns dead conditions: on nami this rule's one finding was wrong. It called a null check in a catch block always true although a finally block inside the try assigns the variable first; Rider did not report the line (2026-12-09, docs/specs/shared-rule-set.md).
+# Off: Rider's ConditionIsAlwaysTrueOrFalse owns dead conditions: in eleven repositories all 17 findings were wrong, nami 1 and ancplua-fprog 16: it called checks always true or false that go either way, mostly on variables that a loop, an out argument or a finally block assigns (2026-12-11, docs/specs/shared-rule-set.md A8).
 dotnet_diagnostic.CA1508.severity = none
 
 # CA1509: Invalid entry in code metrics rule specification file
@@ -1094,7 +1094,7 @@ dotnet_diagnostic.CA2024.severity = warning
 # CA2025: Do not pass 'IDisposable' instances into unawaited tasks
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2025
 # Enabled: False, Severity: warning
-# Off: No text fix where the task is awaited later: on nami 4 of 4 findings were tasks the code stores, or awaits a few lines on while the object is still alive (2026-12-09).
+# Off: No text fix where the task is awaited later: in eleven repositories all 10 findings, nami 4, dotcov 2 and RefTrace 4, were tasks the code awaits before the object is disposed, a few lines on, in a finally block or through Task.WhenAll (2026-12-11, A8).
 dotnet_diagnostic.CA2025.severity = none
 
 # CA2026: Prefer JsonElement.Parse over JsonDocument.Parse().RootElement
@@ -1172,7 +1172,7 @@ dotnet_diagnostic.CA2211.severity = none
 # CA2213: Disposable fields should be disposed
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2213
 # Enabled: False, Severity: warning
-# Off: Cannot see who owns a field: on nami 3 of 4 findings had no right fix (a writer the caller owns or Console.Error, and two fields a helper method disposes) (2026-12-09).
+# Off: Cannot see who owns a field or what disposes it: in eleven repositories 5 of 6 findings had no right fix, nami 4 and dotcov 1 (a writer the caller owns or Console.Error, fields a helper or a [TestCleanup] method disposes, a SemaphoreSlim that a second DisposeAsync still waits on); the sixth had one: dotcov's TcpListener.Stop() written as Dispose(), which only calls Stop (2026-12-11, A8).
 dotnet_diagnostic.CA2213.severity = none
 
 # CA2214: Do not call overridable methods in constructors

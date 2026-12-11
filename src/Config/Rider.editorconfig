@@ -554,8 +554,8 @@ resharper_not_accessed_out_parameter_variable_highlighting = none
 resharper_not_accessed_positional_property_global_highlighting = none
 
 # NotAccessedPositionalProperty.Local: Positional property is never accessed for reading
-# Off: Record equality and comparison by reflection (BeEquivalentTo, serializers) read the property, and Rider counts neither: 7 of 7 findings in ErrorOrX's tests had no right fix, 2 of 2 in ANcpLua.Roslyn.Utilities had one (2026-12-10).
-resharper_not_accessed_positional_property_local_highlighting = none
+# Fix: delete the positional parameter and the argument each construction passes for it. Where a test tells two records apart by it, the record's Equals reads it, which Rider does not count: turn the key off for that file, with the reason (1 of 7 findings in eleven repositories, ErrorOrX's EqualityTests, 2026-12-11, A8).
+resharper_not_accessed_positional_property_local_highlighting = warning
 
 # NotAccessedVariable: Local variable is assigned but its value is never used
 # Off: Owned by the compiler (CS0219) and IDE0059.
