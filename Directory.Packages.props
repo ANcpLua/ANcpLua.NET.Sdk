@@ -1,7 +1,8 @@
 <Project>
   <!--
     The versions of the packages this repository's own projects use: the generator in tools/ and the
-    tests. None of them reaches a consumer; the SDK package ships no versions since 6.0.
+    tests. One reaches a consumer: the SDK package carries the files of Microsoft.CodeAnalysis.BannedApiAnalyzers.
+    No version flows to a consumer's restore; the SDK package declares no dependency.
   -->
 
   <PropertyGroup>
@@ -15,6 +16,11 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0"/>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0"/>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0"/>
+  </ItemGroup>
+
+  <!-- The banned-API analyzer the SDK package ships in Config/BannedApiAnalyzers/ (src/Config/Rules.props). -->
+  <ItemGroup Label="Analyzers">
+    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0"/>
   </ItemGroup>
 
   <ItemGroup Label="Runtime">

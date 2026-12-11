@@ -9,16 +9,21 @@
     <readme>README.md</readme>
     <license type="expression">MIT</license>
     <repository type="git" url="$RepositoryUrl$" commit="$RepositoryCommit$" branch="$RepositoryBranch$"/>
+    <contentFiles>
+      <files include="cs/any/ANcpLua.NET.Sdk.NoPackage.cs" buildAction="Compile"/>
+    </contentFiles>
   </metadata>
   <files>
     <!-- SDK entry points -->
     <file src="Sdk/Sdk.props" target="Sdk/"/>
     <file src="Sdk/Sdk.targets" target="Sdk/"/>
 
-    <!-- NuGet imports these only for a PackageReference to the SDK, which 6.0 turns into a build error
-         that names the migration (Build/Package/ANcpLua.NET.Sdk.props). -->
+    <!-- NuGet adds these only for a PackageReference to the SDK, which 6.0 turns into a build error
+         that names the migration (Build/Package/ANcpLua.NET.Sdk.props); the content file catches a reference
+         that excludes the build assets. -->
     <file src="Build/Package/ANcpLua.NET.Sdk.props" target="build/"/>
     <file src="Build/Package/ANcpLua.NET.Sdk.props" target="buildTransitive/"/>
+    <file src="Build/Package/ANcpLua.NET.Sdk.NoPackage.cs" target="contentFiles/cs/any/"/>
 
     <!-- Build defaults and the build checks -->
     <file src="Build/Common/Common.props" target="Build/Common/"/>
@@ -33,6 +38,16 @@
     <file src="Config/NamingConvention.editorconfig" target="Config/"/>
     <file src="Config/Rider.editorconfig" target="Config/"/>
     <file src="Config/Rules.props" target="Config/"/>
+
+    <!-- The banned APIs (RS0030): the lists and the analyzer that reads them, copied from the restored
+         Microsoft.CodeAnalysis.BannedApiAnalyzers package (MIT) with its notices. -->
+    <file src="Config/BannedSymbols.txt" target="Config/"/>
+    <file src="Config/BannedSymbols.NewtonsoftJson.txt" target="Config/"/>
+    <file src="Config/Analyzer.Microsoft.CodeAnalysis.BannedApiAnalyzers.editorconfig" target="Config/"/>
+    <file src="$BannedApiAnalyzersDirectory$/analyzers/dotnet/cs/Microsoft.CodeAnalysis.BannedApiAnalyzers.dll" target="tools/BannedApiAnalyzers/"/>
+    <file src="$BannedApiAnalyzersDirectory$/analyzers/dotnet/cs/Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers.dll" target="tools/BannedApiAnalyzers/"/>
+    <file src="$BannedApiAnalyzersDirectory$/ThirdPartyNotices.txt" target="tools/BannedApiAnalyzers/"/>
+    <file src="Config/BannedApiAnalyzers.LICENSE.txt" target="tools/BannedApiAnalyzers/LICENSE.txt"/>
 
     <file src="../LICENSE.txt" target=""/>
     <file src="../README.md" target=""/>
