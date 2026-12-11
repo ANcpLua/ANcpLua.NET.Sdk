@@ -308,9 +308,11 @@ dotnet_diagnostic.IDE0066.severity = none
 That file overrides the set in the compiler and in jb (probe above; A6 shows `none` for the
 compiler). An explicit key also wins over `AnalysisMode` `None`, the way the set's own `warning`
 lines do. A deviation needs no `# Fix:` line; those are for the set's files. A repository's own
-`.globalconfig` wins as well when its `global_level` is above the level of the set's file that holds
-the key: `Global.editorconfig` 50, `Compiler.editorconfig` 40, `Rider.editorconfig` 16,
-`Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` 11 (nami's is 100).
+`.globalconfig` wins for compiler and analyzer keys when its `global_level` is above the level of the
+set's file that holds the key: `Global.editorconfig` 50, `Compiler.editorconfig` 40,
+`Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` 11 (nami's is 100). For a Rider key it does
+not: on 2026-12-11 a `.globalconfig` at `global_level` 1000, at the repository root or above it, left
+jb 2026.3.1's answer unchanged (A8), so a Rider deviation goes in the `.editorconfig`.
 
 ### Keeping the set current
 
