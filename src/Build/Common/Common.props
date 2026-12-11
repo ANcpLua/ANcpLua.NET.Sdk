@@ -14,7 +14,12 @@
     <!-- NuGet records the analyzers of each package in project.assets.json, so tools that read the
          assets file (RefTrace, IDEs) see the analyzer a package brings. -->
     <RestoreEnableAnalyzerAssets Condition="'$(RestoreEnableAnalyzerAssets)' == ''">true</RestoreEnableAnalyzerAssets>
-    <RestoreUseStaticGraphEvaluation Condition="'$(RestoreUseStaticGraphEvaluation)' == ''">true</RestoreUseStaticGraphEvaluation>
+    <!-- No RestoreUseStaticGraphEvaluation since 6.1 (5.x and 6.0 set true). A solution's restore never saw it, because
+         the solution's metaproject does not import Directory.Build.props: `dotnet restore nami.slnx` ran RestoreTask,
+         not the static-graph RestoreTaskEx. It reached only a restore that starts at a project, such as a target that
+         restores a generated project inside a build, and there the restore wrote no project.assets.json and the build
+         failed with NETSDK1004 (nami's test fixtures and SdkTests.Build_WhenATargetRestoresAGeneratedProject_*,
+         2026-12-11). -->
     <RestoreSerializeGlobalProperties Condition="'$(RestoreSerializeGlobalProperties)' == ''">true</RestoreSerializeGlobalProperties>
 
     <Deterministic Condition="'$(Deterministic)' == ''">true</Deterministic>
@@ -35,20 +40,38 @@
     <GenerateDocumentationFile Condition="'$(GenerateDocumentationFile)' == ''">true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- ContinuousIntegrationBuild on the build services that set one of these variables. -->
+  <!-- ContinuousIntegrationBuild on a build service. Until 6.0.x a flag had to equal 'true' (the .NET CLI's telemetry
+       list): Woodpecker's CI=woodpecker and the CI=1 that scripts and agents set built as a laptop does, and so did
+       one service variable set alone (BUILDKITE=true, JENKINS_URL, CODEBUILD_BUILD_ID), as a local run that imitates
+       a service sets it; CI=yes counted only because MSBuild compares two words it reads as booleans as booleans
+       (debunk D4.3, 2026-12-11). On the services themselves CI=true comes along (Drone, Bitbucket Pipelines and
+       AppVeyor document it) and CodeBuild sets AWS_REGION, so 6.0.x saw those.
+
+       A flag counts when it is set to anything but a value that means off: empty, 0, or a word MSBuild reads as
+       false (false, no, off; MSBuild compares those as booleans, case-insensitively). So CI=true, CI=1, CI=yes
+       and CI=woodpecker count, CI=0 and CI=false do not. The flags and who sets them: CI (GitHub Actions, GitLab,
+       Travis, CircleCI, Drone, Bitbucket Pipelines, AppVeyor, Woodpecker), GITHUB_ACTIONS, TF_BUILD
+       (Azure Pipelines, "True"), APPVEYOR, GITLAB_CI, TRAVIS, CIRCLECI, BUILDKITE, DRONE.
+       A variable that names a build counts when it is set: JENKINS_URL, BITBUCKET_BUILD_NUMBER, CODEBUILD_BUILD_ID
+       (AWS CodeBuild, which also sets AWS_REGION; the build id suffices), TEAMCITY_VERSION,
+       JB_SPACE_API_URL (JetBrains Space); BUILD_ID counts with BUILD_URL (Jenkins) or PROJECT_ID (Google Cloud Build).
+       SdkTests.CiDetection_* holds one case for each. -->
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(ContinuousIntegrationBuild)' == ''">
-    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(TF_BUILD)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(APPVEYOR)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(GITLAB_CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(TRAVIS)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(CIRCLECI)' == 'true'">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(CODEBUILD_BUILD_ID)' != '' AND '$(AWS_REGION)' != ''">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(BUILD_ID)' != '' AND '$(BUILD_URL)' != ''">true</ContinuousIntegrationBuild>
-    <ContinuousIntegrationBuild Condition="'$(BUILD_ID)' != '' AND '$(PROJECT_ID)' != ''">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(CI)' != '' AND '$(CI)' != 'false' AND '$(CI)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' != '' AND '$(GITHUB_ACTIONS)' != 'false' AND '$(GITHUB_ACTIONS)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(TF_BUILD)' != '' AND '$(TF_BUILD)' != 'false' AND '$(TF_BUILD)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(APPVEYOR)' != '' AND '$(APPVEYOR)' != 'false' AND '$(APPVEYOR)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(GITLAB_CI)' != '' AND '$(GITLAB_CI)' != 'false' AND '$(GITLAB_CI)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(TRAVIS)' != '' AND '$(TRAVIS)' != 'false' AND '$(TRAVIS)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(CIRCLECI)' != '' AND '$(CIRCLECI)' != 'false' AND '$(CIRCLECI)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(BUILDKITE)' != '' AND '$(BUILDKITE)' != 'false' AND '$(BUILDKITE)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(DRONE)' != '' AND '$(DRONE)' != 'false' AND '$(DRONE)' != '0'">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(JENKINS_URL)' != ''">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(BITBUCKET_BUILD_NUMBER)' != ''">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(CODEBUILD_BUILD_ID)' != ''">true</ContinuousIntegrationBuild>
     <ContinuousIntegrationBuild Condition="'$(TEAMCITY_VERSION)' != ''">true</ContinuousIntegrationBuild>
     <ContinuousIntegrationBuild Condition="'$(JB_SPACE_API_URL)' != ''">true</ContinuousIntegrationBuild>
+    <ContinuousIntegrationBuild Condition="'$(BUILD_ID)' != '' AND ('$(BUILD_URL)' != '' OR '$(PROJECT_ID)' != '')">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
   <!-- A warning fails a CI or Release build; a Debug build on a laptop keeps it a warning. After the CI
@@ -59,4 +82,18 @@
     <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == ''">true</TreatWarningsAsErrors>
     <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == ''">true</MSBuildTreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- A change of CI mode compiles again. MSBuild skips CoreCompile when no input changed, and the inputs
+       it hashes into obj/*.CoreCompileInputs.cache (_GenerateCompileDependencyCache, Microsoft.Common.CurrentVersion.targets)
+       are the sources, references, DefineConstants, LangVersion, Deterministic and PathMap, not the properties
+       that make a warning an error. After a Debug build, `GITHUB_ACTIONS=true dotnet build` therefore
+       ended with exit 0 and no output where a clean build failed (debunk D4.4, 2026-12-11). Items are
+       evaluated after every property, so these carry the project's final values. -->
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <CoreCompileCache Include="ContinuousIntegrationBuild=$(ContinuousIntegrationBuild)" />
+    <CoreCompileCache Include="TreatWarningsAsErrors=$(TreatWarningsAsErrors)" />
+    <CoreCompileCache Include="WarningsAsErrors=$(WarningsAsErrors)" />
+    <CoreCompileCache Include="WarningsNotAsErrors=$(WarningsNotAsErrors)" />
+    <CoreCompileCache Include="NoWarn=$(NoWarn)" />
+  </ItemGroup>
 </Project>

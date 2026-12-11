@@ -49,7 +49,11 @@ Terms used below:
   `Analyzer.<package>.editorconfig` for each package it injected, and each line of those files equalled
   the package's default (checked 2026-12-11 for ANcpLua.Analyzers 3.2.0, xunit.analyzers,
   AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.BannedApiAnalyzers and System.ClientModel), so 6.0,
-  which injects no package, dropped them without a change of state.
+  which injects no package, dropped them without a change of state. It also dropped the banned-API list
+  (`BannedSymbols.txt`, 48 lines), which is a state of its own and not a package default (debunk D4.7,
+  2026-12-11). 6.1 brings the list back for every C# project with the analyzer inside the SDK package
+  (`Config/Rules.props`), without the six `Math.Round` lines that ANcpLua.Analyzers dropped as AL1314, so
+  BannedApiAnalyzers is an analyzer the SDK brings, and its generated file keeps the authors' states.
 - Unity and Unreal inspections, and languages other than C#.
 - The second half of G2, the same findings on a laptop and in CI for one commit. The set removes the
   one cause it had here (code-style rules that ran only in CI and Release builds), but no

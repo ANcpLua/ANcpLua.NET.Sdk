@@ -159,11 +159,16 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         return this;
     }
 
+    /// <summary>
+    ///     Writes a file unless it already has this content, so a second build of the same tree is an incremental
+    ///     build: a file written again is newer than the outputs and makes MSBuild compile again.
+    /// </summary>
     public FullPath AddFile(string relativePath, string content)
     {
         var path = _directory.FullPath / relativePath;
         path.CreateParentDirectory();
-        File.WriteAllText(path, content);
+        if (!File.Exists(path) || File.ReadAllText(path) != content)
+            File.WriteAllText(path, content);
         return path;
     }
 
@@ -193,10 +198,16 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
     }
 
     /// <summary>Runs dotnet with the given arguments in the project folder, without a binary log.</summary>
-    public async Task<(int ExitCode, string Output)> RunDotnetAsync(params string[] arguments)
+    public Task<(int ExitCode, string Output)> RunDotnetAsync(params string[] arguments) =>
+        RunDotnetAsync(environmentVariables: [], arguments);
+
+    /// <summary>Runs dotnet with the given arguments and environment variables in the project folder, without a binary log.</summary>
+    public async Task<(int ExitCode, string Output)> RunDotnetAsync(
+        (string Name, string Value)[] environmentVariables,
+        params string[] arguments)
     {
         Materialize();
-        var (exitCode, output) = await RunWithRetriesAsync([.. arguments], null);
+        var (exitCode, output) = await RunWithRetriesAsync([.. arguments], environmentVariables);
         Output?.WriteLine("Process exit code: " + exitCode);
         Output?.WriteLine(XmlSanitizer.Sanitize(output));
         return (exitCode, output);
@@ -357,7 +368,8 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         {
             // Blank (override to empty), not Remove: ProcessWrapper's Remove only drops overrides,
             // so an inherited CI/GITHUB_ACTIONS would still flow to the child and flip it into CI mode.
-            variables.Set("CI", "");
+            foreach (var key in CiVariables)
+                variables.Set(key, "");
             variables.Set("DOTNET_ENVIRONMENT", "");
             foreach (var key in blankedKeys)
                 variables.Set(key, "");
@@ -383,6 +395,14 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
                     variables.Set(name, value);
         };
     }
+
+    /// <summary>Every variable the CI detection of Build/Common/Common.props reads; a test build starts with none of them.</summary>
+    public static IReadOnlyList<string> CiVariables { get; } =
+    [
+        "CI", "GITHUB_ACTIONS", "TF_BUILD", "APPVEYOR", "GITLAB_CI", "TRAVIS", "CIRCLECI", "BUILDKITE", "DRONE",
+        "JENKINS_URL", "BITBUCKET_BUILD_NUMBER", "CODEBUILD_BUILD_ID", "TEAMCITY_VERSION", "JB_SPACE_API_URL",
+        "BUILD_ID", "BUILD_URL", "PROJECT_ID"
+    ];
 
     private static bool IsInheritedCiKey(string key) =>
         key.StartsWith("GITHUB", StringComparison.Ordinal) ||

@@ -23,4 +23,32 @@
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)*.editorconfig"
                        Link="ANcpLua.Rules\%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- The banned APIs (RS0030): BannedSymbols*.txt beside this file, read by Microsoft.CodeAnalysis.BannedApiAnalyzers.
+       The package ships the analyzer in tools/BannedApiAnalyzers/ (a folder NuGet adds to no project and pack
+       accepts assemblies in), as Microsoft.NET.Sdk ships the .NET analyzers, so no PackageReference reaches a
+       consumer's restore or its update bot (README, "Moving to 6.0"). This repository builds from source, where
+       the folder does not exist and Directory.Build.props references the package instead. -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <_ANcpLuaBannedApiAnalyzers>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'tools', 'BannedApiAnalyzers'))</_ANcpLuaBannedApiAnalyzers>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <Analyzer Include="$(_ANcpLuaBannedApiAnalyzers)Microsoft.CodeAnalysis.BannedApiAnalyzers.dll;$(_ANcpLuaBannedApiAnalyzers)Microsoft.CodeAnalysis.CSharp.BannedApiAnalyzers.dll"
+              Condition="Exists('$(_ANcpLuaBannedApiAnalyzers)Microsoft.CodeAnalysis.BannedApiAnalyzers.dll')"
+              ANcpLuaRuleSet="true" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt;$(MSBuildThisFileDirectory)BannedSymbols.NewtonsoftJson.txt"
+                     Link="ANcpLua.Rules\%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
+
+  <!-- A project that references Microsoft.CodeAnalysis.BannedApiAnalyzers itself, as Paperless and ErrorOrX did after
+       6.0.0, keeps the version it names: two copies of the analyzer would run every ban twice. NuGet adds a package's
+       analyzers in ResolveLockFileAnalyzers, so the shipped copy leaves after it. -->
+  <Target Name="_ANcpLuaPreferPackageBannedApiAnalyzers" AfterTargets="ResolveLockFileAnalyzers"
+          Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <ItemGroup>
+      <_ANcpLuaPackageBannedApiAnalyzers Include="@(Analyzer)"
+                                         Condition="'%(Filename)' == 'Microsoft.CodeAnalysis.BannedApiAnalyzers' AND '%(Analyzer.ANcpLuaRuleSet)' != 'true'" />
+      <Analyzer Remove="@(Analyzer)" Condition="'@(_ANcpLuaPackageBannedApiAnalyzers)' != '' AND '%(Analyzer.ANcpLuaRuleSet)' == 'true'" />
+    </ItemGroup>
+  </Target>
 </Project>

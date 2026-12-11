@@ -33,13 +33,15 @@ result.ShouldSucceed();
 `WithProjectSdk(ProjectSdk.Web)` puts the project on `Microsoft.NET.Sdk.Web`; `AddJavaScriptProject`
 adds an `.esproj` under the same `Directory.Build.props`; `WithoutSdkElement` builds the same tree
 without the SDK, as a baseline; `RunDotnetAsync` runs any `dotnet` command (restore, `msbuild
--getProperty`) in the tree.
+-getProperty`) in the tree, with environment variables if given. A child process starts without any of the
+variables the CI detection reads (`SdkProjectBuilder.CiVariables`), and a file is written only when its
+content changes, so a second `BuildAsync` on the same builder is an incremental build.
 
 ## Test Classes
 
 | Class            | Purpose |
 |------------------|---------|
-| `SdkTests`       | The defaults and language conventions, a project's own value, warnings as errors in CI and Release, `LangVersion` in a `netstandard2.0` project, analyzer assets, an `.esproj` next to a C# project, the VSTest check, the migration errors for a package reference (ANCPSDK004) and a project SDK (ANCPSDK003), and code-style behaviour in Debug and Release |
+| `SdkTests`       | The defaults and language conventions, a project's own value, warnings as errors in CI and Release, CI detection per build service, a CI build after a Debug build compiling again, a nested restore in a solution build, `LangVersion` in a `netstandard2.0` project, analyzer assets, the banned APIs (also next to a project's own BannedApiAnalyzers), an `.esproj` next to a C# project, the VSTest check, the migration errors for a package reference (ANCPSDK004, also with `ExcludeAssets`) and a project SDK (ANCPSDK003), and code-style behaviour in Debug and Release |
 | `RuleSetTests`   | The shared rule set: every Rider inspection decided, a fix or a reason on every rule, each key once, and the set reaching projects on `Microsoft.NET.Sdk` and `.Web` (`docs/specs/shared-rule-set.md`) |
 | `TemplatesTests` | The templates package: its files, the stamped versions, and a scaffolded solution that builds against the packed SDK |
 
