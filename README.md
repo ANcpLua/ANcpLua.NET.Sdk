@@ -152,10 +152,10 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    and `PackageLicenseExpression` for projects named `ANcpLua*`, an SBOM in CI, and on GitHub Actions a
    version from the tag or `-build-<sha>` and the container registry settings of web projects.
 5. **Directory.Packages.props.** A `$(…Version)` variable that came from the SDK's `Version.props` is
-   empty now; write the version instead. The values in 5.1.25 were `RoslynVersion` and
+   empty now; write the version instead. The values in 5.1.28, the last 5.x release, were `RoslynVersion` and
    `RoslynAnalyzersVersion` 5.12.0, `DotNetRuntimeVersion` and `MicrosoftExtensionsVersion` 11.0.1,
-   `AwesomeAssertionsVersion` 9.6.0, `AwesomeAssertionsAnalyzersVersion` 9.0.8, `XunitV3Version` 4.0.0,
-   `MTPExtensionsVersion` 2.4.0, `GitHubActionsLoggerMTPVersion` 3.0.5, `ANcpLuaAnalyzersVersion` 3.2.0,
+   `AwesomeAssertionsVersion` 9.6.0, `AwesomeAssertionsAnalyzersVersion` 9.0.8, `XunitV3Version` 4.0.4,
+   `MTPExtensionsVersion` 2.5.3, `GitHubActionsLoggerMTPVersion` 3.0.6, `ANcpLuaAnalyzersVersion` 3.2.0,
    `BasicReferenceAssembliesVersion` 1.8.15, `BannedApiAnalyzersVersion` 5.6.0, `SbomTargetsVersion`
    4.1.13 and `NuGetVersion` 8.0.1. Then declare the packages the SDK injected, where they were used:
 
@@ -165,12 +165,12 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
      <GlobalPackageReference Include="ANcpLua.Analyzers" Version="3.2.0"
                              Condition="'$(MSBuildProjectExtension)' == '.csproj'" />
      <!-- test projects -->
-     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.0" />
+     <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
      <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
      <PackageVersion Include="AwesomeAssertions.Analyzers" Version="9.0.8" />
      <!-- where CI passes report-github to the test run -->
-     <PackageVersion Include="GitHubActionsTestLogger" Version="3.0.5" />
-     <PackageVersion Include="Microsoft.Testing.Platform" Version="2.4.0" />
+     <PackageVersion Include="GitHubActionsTestLogger" Version="3.0.6" />
+     <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
      <!-- analyzer and source generator projects -->
      <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
    </ItemGroup>
@@ -183,7 +183,7 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    with `PrivateAssets="all"` and sets `EnforceExtendedAnalyzerRules`. ANcpLua.Analyzers itself cannot
    reference its own package; its projects build it. To keep the banned APIs, reference
    `Microsoft.CodeAnalysis.BannedApiAnalyzers` and add the repository's own `BannedSymbols.txt` as an
-   `AdditionalFiles` item (5.1.25's list is in that package's `Config/BannedSymbols.txt`). The
+   `AdditionalFiles` item (5.1.28's list is in that package's `Config/BannedSymbols.txt`). The
    ANcpLua.Analyzers rules AL1600 to AL1602 look for `Directory.Packages.props`, `Directory.Build.props`
    and `Version.props` among a project's `AdditionalFiles`, which 5.x added and 6.0 does not.
 6. **Check.** `dotnet msbuild <project> -getProperty:AnalysisMode` prints `None` for a project the SDK
