@@ -59,4 +59,16 @@
     <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == ''">true</TreatWarningsAsErrors>
     <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == ''">true</MSBuildTreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- Ward (ANcpLua.Ward, github.com/ANcpLua/Ward), the rules for mistakes coding agents make, in every C# project
+       since 6.1 (2026-12-12). <Ward>off</Ward> in a repository's Directory.Build.props or in a project keeps the
+       package installed and its rules out of the build (Ward 0.1.2 and later). Renovate's NuGet manager raises the
+       literal version on both items, and the SDK line in each repository's global.json carries it on. The
+       conditions read only properties, which MSBuild evaluates in full before any item, so
+       ManagePackageVersionsCentrally from a Directory.Packages.props imported later counts. Ward's own analyzer
+       project packs ANcpLua.Ward and would reference itself (NU1108). -->
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(PackageId)' != 'ANcpLua.Ward'">
+    <GlobalPackageReference Include="ANcpLua.Ward" Version="0.1.2" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />
+    <PackageReference Include="ANcpLua.Ward" Version="0.1.2" PrivateAssets="all" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
+  </ItemGroup>
 </Project>

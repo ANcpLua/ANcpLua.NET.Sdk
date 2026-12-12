@@ -42,10 +42,9 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         }
         """;
 
-    // An analyzer package the SDK does not add: its analyzers reach project.assets.json only with
-    // RestoreEnableAnalyzerAssets.
+    // The analyzer package the SDK installs in every C# project (since 6.1): its analyzers reach project.assets.json
+    // only with RestoreEnableAnalyzerAssets.
     private const string AnalyzerPackage = "ANcpLua.Ward";
-    private const string AnalyzerPackageVersion = "0.1.0";
 
     [Fact]
     public async Task Build_SetsTheBuildAndRestoreDefaultsAndTheRuleSetProperties()
@@ -93,7 +92,6 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
             .WithProperty("ImplicitUsings", "disable")
             .WithProperty("GenerateDocumentationFile", "false")
             .WithProperty("TreatWarningsAsErrors", "false")
-            .WithPackage(AnalyzerPackage, AnalyzerPackageVersion)
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
 
@@ -125,7 +123,6 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 
         var result = await project
             .WithOutputType(Val.Library)
-            .WithPackage(AnalyzerPackage, AnalyzerPackageVersion)
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync();
 
@@ -139,6 +136,89 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
             analyzers.EnumerateObject().Select(static asset => asset.Name),
             static path => path.StartsWith("analyzers/dotnet/", StringComparison.Ordinal)
                            && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private const string SwallowedException = """
+        namespace Consumer;
+
+        /// <summary>A catch-all that drops the exception (Ward's WD1001).</summary>
+        public static class Sample
+        {
+            /// <summary>Runs the action.</summary>
+            public static void Run(System.Action action)
+            {
+                try { action(); } catch { }
+            }
+        }
+        """;
+
+    [Fact]
+    public async Task Build_InstallsWard_AndItReports()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", SwallowedException)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldHaveWarning("WD1001");
+    }
+
+    [Fact]
+    public async Task Build_WithCentralPackageManagement_InstallsWardAsAGlobalPackageReference()
+    {
+        await using var project = CreateProject();
+        project.AddFile("Directory.Packages.props", """
+            <Project>
+              <PropertyGroup>
+                <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .AddSource("Sample.cs", SwallowedException)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldHaveWarning("WD1001");
+        using var assets = await ReadAssetsAsync(project);
+        Assert.True(AnalyzerEntry(assets).TryGetProperty("analyzers", out _));
+    }
+
+    [Fact]
+    public async Task Build_WithWardOff_KeepsThePackageAndRunsNoWardRule()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .WithProperty("Ward", "off")
+            .AddSource("Sample.cs", SwallowedException)
+            .BuildAsync(["--configuration", "Debug"]);
+
+        result.ShouldSucceed().ShouldNotHaveWarning("WD1001");
+        using var assets = await ReadAssetsAsync(project);
+        Assert.True(AnalyzerEntry(assets).TryGetProperty("analyzers", out _));
+    }
+
+    [Fact]
+    public async Task Build_OfWardsOwnPackage_DoesNotReferenceItself()
+    {
+        await using var project = CreateProject();
+
+        var result = await project
+            .WithOutputType(Val.Library)
+            .WithProperty("PackageId", "ANcpLua.Ward")
+            .AddSource("Sample.cs", "namespace Consumer; /// <summary>A type.</summary> public sealed class Sample { }")
+            .BuildAsync();
+
+        result.ShouldSucceed();
+        using var assets = await ReadAssetsAsync(project);
+        Assert.DoesNotContain(
+            assets.RootElement.GetProperty("targets").GetProperty(Tfm.Net110).EnumerateObject().Select(static e => e.Name),
+            static name => name.StartsWith(AnalyzerPackage + "/", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

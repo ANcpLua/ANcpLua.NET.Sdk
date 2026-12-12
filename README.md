@@ -8,7 +8,10 @@ An additional MSBuild SDK for C# projects: build and restore defaults, the langu
 the ANcpLua repositories, the shared rule set for the compiler, the .NET analyzers and Rider, and two
 build checks. Every project keeps `Microsoft.NET.Sdk`
 or `Microsoft.NET.Sdk.Web`; a repository names ANcpLua.NET.Sdk once, in its root
-`Directory.Build.props`. The SDK adds no package to a project and defines no version variables.
+`Directory.Build.props`. The SDK adds one package to every C# project, [Ward](https://github.com/ANcpLua/Ward)
+(`ANcpLua.Ward`, rules for mistakes coding agents make; since 6.1), and defines no version variables.
+`<Ward>off</Ward>` in `Directory.Build.props` or a project keeps it installed and runs none of its rules. A
+repository that referenced `ANcpLua.Ward` itself removes that reference when it moves to 6.1 (NU1504 otherwise).
 
 ## Quick start
 

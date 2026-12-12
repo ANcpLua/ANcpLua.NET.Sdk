@@ -10,7 +10,8 @@ This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11
 `<Sdk Name="ANcpLua.NET.Sdk" />` in its root `Directory.Build.props`, the version pinned under
 `msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults and the
 language conventions 6.0 introduces for every consumer, imports the shared rule set and runs its build
-checks. It adds no package and defines no version variables. The
+checks. It adds one package, ANcpLua.Ward (since 6.1, 2026-12-12; `<Ward>off</Ward>` turns it off), and
+defines no version variables. The
 "code" is mostly `.props`/`.editorconfig`.
 
 ## Framework conventions
@@ -159,11 +160,17 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
 
 ## First-party library references
 
-The SDK does **not** pin or inject `ANcpLua.Roslyn.Utilities` or `ANcpLua.Ward` — consumers
-reference them like any other NuGet package (use `…Roslyn.Utilities.Sources` for `netstandard2.0`
-generators, `…Roslyn.Utilities` for `net10.0+` runtime). Since 6.0 no version flows through the SDK:
-a consumer's own `Directory.Packages.props` pins ANcpLua.Ward, and Renovate raises it there. An
-SDK release therefore asks nothing of Roslyn.Utilities or Analyzers, and theirs nothing of the SDK.
+The SDK installs `ANcpLua.Ward` in every `.csproj` since 6.1 (`src/Build/Common/Common.props`: a
+`GlobalPackageReference` under central package management, a `PackageReference` otherwise). Renovate raises
+the literal version on both items, and a Ward release then reaches each repository as the SDK line in its
+`global.json`. A repository that referenced Ward itself drops that reference (NU1504 otherwise);
+`<Ward>off</Ward>` keeps the package and runs no rule. Ward's own analyzer project is left out, because it packs
+`ANcpLua.Ward` (NU1108). Ward depends on no first-party package and publishes on a tag, so a Ward release and
+an SDK release cannot set each other off.
+
+The SDK does **not** pin or inject `ANcpLua.Roslyn.Utilities`: consumers reference it like any other NuGet
+package (`…Roslyn.Utilities.Sources` for `netstandard2.0` generators, `…Roslyn.Utilities` for `net10.0+`
+runtime), and its releases and the SDK's ask nothing of each other.
 
 ## Versions
 
