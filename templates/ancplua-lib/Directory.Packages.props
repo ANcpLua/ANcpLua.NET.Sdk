@@ -10,10 +10,6 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <ItemGroup Label="Analyzers">
-    <GlobalPackageReference Include="ANcpLua.Ward" Version="0.1.0"/>
-  </ItemGroup>
-
   <ItemGroup Label="Testing">
     <PackageVersion Include="AwesomeAssertions" Version="9.6.0"/>
     <PackageVersion Include="AwesomeAssertions.Analyzers" Version="9.0.8"/>
