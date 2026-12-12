@@ -44,8 +44,8 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 
     // An analyzer package the SDK does not add: its analyzers reach project.assets.json only with
     // RestoreEnableAnalyzerAssets.
-    private const string AnalyzerPackage = "ANcpLua.Analyzers";
-    private const string AnalyzerPackageVersion = "3.2.0";
+    private const string AnalyzerPackage = "ANcpLua.Ward";
+    private const string AnalyzerPackageVersion = "0.1.0";
 
     [Fact]
     public async Task Build_SetsTheBuildAndRestoreDefaultsAndTheRuleSetProperties()
@@ -257,7 +257,7 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 
     /// <summary>
     ///     LangVersion reaches a netstandard2.0 project, which would otherwise compile as C# 7.3: analyzer and generator
-    ///     projects of ANcpLua.Analyzers and ErrorOrX target it.
+    ///     projects of Ward and ErrorOrX target it.
     /// </summary>
     [Fact]
     public async Task Build_NetStandard20Library_CompilesWithTheLatestLanguageVersion()

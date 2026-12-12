@@ -17,7 +17,7 @@
 
   <!-- The rule set is curated against the compiler and analyzers of SDK 11 (docs/specs/shared-rule-set.md):
        an older SDK lacks rules the set decides, and analyzers compiled against Roslyn 5.12, such as
-       ANcpLua.Analyzers 3, report CS9057 there and run none of their rules. -->
+       ANcpLua.Ward, report CS9057 there and run none of their rules. -->
   <Target Name="_EnforceNet11Sdk" BeforeTargets="BeforeBuild"
           Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(UsingMicrosoftNETSdk)' == 'true'">
     <Error Condition="'$(NETCoreSdkVersion)' != '' AND $([MSBuild]::VersionLessThan('$(NETCoreSdkVersion)', '11.0.100'))"

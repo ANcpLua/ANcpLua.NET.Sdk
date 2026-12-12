@@ -93,7 +93,7 @@ formatting, API-design conventions and other cosmetic or house-style rules are o
 reports a concern, Rider's inspection for it is off. [docs/specs/shared-rule-set.md](docs/specs/shared-rule-set.md)
 has the curation and the measurements.
 
-An analyzer package a repository adds itself, such as ANcpLua.Analyzers, xunit.analyzers or
+An analyzer package a repository adds itself, such as ANcpLua.Ward, xunit.analyzers or
 AwesomeAssertions.Analyzers, keeps the states its authors gave its rules. To deviate from the set, set
 the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set in the build and
 in Rider.
@@ -168,7 +168,7 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    ```xml
    <ItemGroup>
      <!-- every C# project; the condition keeps a JavaScript .esproj out of it (NU1012) -->
-     <GlobalPackageReference Include="ANcpLua.Analyzers" Version="3.2.0"
+     <GlobalPackageReference Include="ANcpLua.Ward" Version="0.1.0"
                              Condition="'$(MSBuildProjectExtension)' == '.csproj'" />
      <!-- test projects -->
      <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
@@ -186,12 +186,10 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    (`PrivateAssets="all"`), adds `<Using Include="Xunit" />` and `<Using Include="AwesomeAssertions" />`,
    and sets `<TestingPlatformCommandLineArguments>--report-xunit-trx</TestingPlatformCommandLineArguments>`
    where CI reads the TRX file. An analyzer or generator project references `Microsoft.CodeAnalysis.CSharp`
-   with `PrivateAssets="all"` and sets `EnforceExtendedAnalyzerRules`. ANcpLua.Analyzers itself cannot
-   reference its own package; its projects build it. To keep the banned APIs, reference
+   with `PrivateAssets="all"` and sets `EnforceExtendedAnalyzerRules`. ANcpLua.Ward, which replaced the
+   ANcpLua.Analyzers that 5.x injected, is the analyzer package of the ANcpLua repositories. To keep the banned APIs, reference
    `Microsoft.CodeAnalysis.BannedApiAnalyzers` and add the repository's own `BannedSymbols.txt` as an
-   `AdditionalFiles` item (5.1.28's list is in that package's `Config/BannedSymbols.txt`). The
-   ANcpLua.Analyzers rules AL1600 to AL1602 look for `Directory.Packages.props`, `Directory.Build.props`
-   and `Version.props` among a project's `AdditionalFiles`, which 5.x added and 6.0 does not.
+   `AdditionalFiles` item (5.1.28's list is in that package's `Config/BannedSymbols.txt`).
 6. **Check.** `dotnet msbuild <project> -getProperty:AnalysisMode` prints `None` for a project the SDK
    reaches. Then run the repository's gate with `-c Release`. A repository that referenced the SDK as a
    package gets the defaults and the language conventions for the first time where it did not set them
@@ -209,8 +207,8 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
 
 ## Related
 
-- [ANcpLua.Analyzers](https://github.com/ANcpLua/ANcpLua.Analyzers) — Roslyn analyzers; a repository
-  references the package itself. Its README lists the rules of each release.
+- [Ward](https://github.com/ANcpLua/Ward) — `ANcpLua.Ward`, rules for mistakes coding agents make, and the
+  `ward` command that gives each rule's fix; a repository references the package itself.
 - [ANcpLua.Roslyn.Utilities](https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities) — source generator utilities
 
 ---

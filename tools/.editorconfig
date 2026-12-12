@@ -55,6 +55,3 @@ charset = utf-8-bom
 # IDE0200: Prefer static lambda (built-in Roslyn)
 dotnet_diagnostic.IDE0200.severity = warning
 csharp_style_prefer_static_lambda = true:warning
-
-# AL1700: Prefer static lambda (ANcpLua.Analyzers)
-dotnet_diagnostic.AL1700.severity = warning

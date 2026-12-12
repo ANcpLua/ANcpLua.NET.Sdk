@@ -315,8 +315,9 @@ jb 2026.3.1's answer unchanged (A8), so a Rider deviation goes in the `.editorco
   `# Off: Not curated yet`: `tools/ConfigFilesGenerator` writes it so, and `AnalysisMode` `None` is
   meant to keep it off before the generator has run (not observed yet: no SDK has added a rule since).
   Deciding it means replacing that line with a fix or a reason.
-- An AL rule's state changes in ANcpLua.Analyzers (its `RuleStateCatalog`, which sets each rule's
-  default), not here. A repository gets the states of the ANcpLua.Analyzers version it pins itself.
+- A WD rule's state changes in Ward (`src/Ward.Cli/Catalog.cs`, which sets each rule's default), not
+  here. A repository gets the states of the ANcpLua.Ward version it pins itself. ANcpLua.Analyzers, whose
+  AL rules this line named until 2026-12-12, counts as archived.
 - After raising jb, refresh the inspection list with the new jb on the `PATH` (this repository pins
   none) and run `dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
   --filter-class "*RuleSetTests"`. A1's test names every inspection that the new jb reports as a

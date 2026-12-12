@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="Analyzers">
-    <GlobalPackageReference Include="ANcpLua.Analyzers" Version="3.3.2"/>
+    <GlobalPackageReference Include="ANcpLua.Ward" Version="0.1.0"/>
   </ItemGroup>
 
   <ItemGroup Label="Testing">

@@ -16,7 +16,7 @@ checks. It adds no package and defines no version variables. The
 ## Framework conventions
 
 Branch protection, auto-merge, release flow, and the cross-repo bootstrap rules for
-the three ANcpLua framework repos (ANcpLua.Roslyn.Utilities, this SDK, ANcpLua.Analyzers) are
+the ANcpLua framework repos (ANcpLua.Roslyn.Utilities and this SDK; ANcpLua.Analyzers counts as archived since 2026-12-12, Ward replaced it) are
 documented once at
 [ANcpLua/renovate-config](https://github.com/ANcpLua/renovate-config#ancplua-framework-conventions--renovate-config).
 This file documents conventions specific to *this* repo only.
@@ -151,7 +151,7 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   build reaches every agent, CI run and language server, and jb reported 11 of the 19 analyzer rules
   the build reported on a probe (2026-12-09, jb 2026.3.1).
 - `tools/ConfigFilesGenerator` writes a CA or IDE rule it sees for the first time as `none` with
-  "Not curated yet". An analyzer package a consumer adds itself (ANcpLua.Analyzers, xunit.analyzers,
+  "Not curated yet". An analyzer package a consumer adds itself (ANcpLua.Ward, xunit.analyzers,
   AwesomeAssertions.Analyzers) keeps its authors' states: 5.x shipped a file per injected package, and
   each line equalled the package's default (checked 2026-12-11), so 6.0 dropped those files.
 - After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
@@ -159,10 +159,10 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
 
 ## First-party library references
 
-The SDK does **not** pin or inject `ANcpLua.Roslyn.Utilities` or `ANcpLua.Analyzers` — consumers
+The SDK does **not** pin or inject `ANcpLua.Roslyn.Utilities` or `ANcpLua.Ward` — consumers
 reference them like any other NuGet package (use `…Roslyn.Utilities.Sources` for `netstandard2.0`
 generators, `…Roslyn.Utilities` for `net10.0+` runtime). Since 6.0 no version flows through the SDK:
-a consumer's own `Directory.Packages.props` pins ANcpLua.Analyzers, and Renovate raises it there. An
+a consumer's own `Directory.Packages.props` pins ANcpLua.Ward, and Renovate raises it there. An
 SDK release therefore asks nothing of Roslyn.Utilities or Analyzers, and theirs nothing of the SDK.
 
 ## Versions
