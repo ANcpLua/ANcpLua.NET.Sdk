@@ -25,9 +25,9 @@
   </ItemGroup>
 
   <ItemGroup Label="Meziantou">
-    <PackageVersion Include="Meziantou.Framework.FullPath" Version="3.0.20"/>
-    <PackageVersion Include="Meziantou.Framework.ProcessWrapper" Version="2.0.17"/>
-    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.20"/>
+    <PackageVersion Include="Meziantou.Framework.FullPath" Version="3.0.21"/>
+    <PackageVersion Include="Meziantou.Framework.ProcessWrapper" Version="2.0.18"/>
+    <PackageVersion Include="Meziantou.Framework.TemporaryDirectory" Version="3.0.21"/>
   </ItemGroup>
 
   <ItemGroup Label="Testing">
