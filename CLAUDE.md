@@ -225,7 +225,7 @@ stays because nuget.org's trusted publishing policy names it.
   to its newest version on nuget.org, prereleases included, so an upstream release alone can change
   generated files, and the next push then publishes and commits them.
 - To see what a push shipped, read the run's notice ("Published X.Y.Z from …" or "Nothing to
-  publish"; `gh run list --commit <sha> --workflow nuget-publish.yml`), or `git tag --contains <sha>`
+  publish"; `gh run list --commit "$(git rev-parse <sha>)" --workflow nuget-publish.yml`; a short SHA matches no run, measured 2026-12-12), or `git tag --contains <sha>`
   for the first release that carries the commit. nuget.org's flat-container index lists a new version
   some minutes after the push (ANcpLua.NET.Sdk 5.1.1 was not listed ten minutes after, 2026-12-10). A
   cancelled run on `main` is one that a newer push replaced, not a failure.
