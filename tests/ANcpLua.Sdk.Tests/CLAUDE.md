@@ -17,8 +17,9 @@ dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj --filter-
 
 ## Test Architecture
 
-`SdkProjectBuilder` writes a consumer in the 6.0 shape: `global.json` with the packed version under
-`msbuild-sdks`, a `Directory.Build.props` with `<Sdk Name="ANcpLua.NET.Sdk" />`, and a project on
+`SdkProjectBuilder` writes a consumer in the 6.0 shape: `global.json` with the .NET SDK this repository's
+`global.json` pins (`rollForward` `disable`, built by the `dotnet` host that runs the tests; `DotNetSdk`) and the
+packed version under `msbuild-sdks`, a `Directory.Build.props` with `<Sdk Name="ANcpLua.NET.Sdk" />`, and a project on
 `Microsoft.NET.Sdk` that sets nothing the SDK sets (so `ImplicitUsings` and `Nullable` come from the SDK):
 
 ```csharp

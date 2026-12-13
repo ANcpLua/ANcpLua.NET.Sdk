@@ -13,7 +13,6 @@
     <PackageReference Include="AwesomeAssertions"/>
     <PackageReference Include="Meziantou.Framework.ProcessWrapper"/>
     <PackageReference Include="Meziantou.Framework.TemporaryDirectory"/>
-    <PackageReference Include="Microsoft.Deployment.DotNet.Releases"/>
     <PackageReference Include="MSBuild.StructuredLogger"/>
     <PackageReference Include="NuGet.Packaging"/>
     <PackageReference Include="xunit.v3.mtp-v2"/>

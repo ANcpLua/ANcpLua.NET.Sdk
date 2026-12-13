@@ -1,10 +1,5 @@
 namespace ANcpLua.Sdk.Tests.Infrastructure;
 
-public enum NetSdkVersion
-{
-    Net110
-}
-
 public readonly record struct NuGetReference(string Name, string Version);
 
 public static class Tfm

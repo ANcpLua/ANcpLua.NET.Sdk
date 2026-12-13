@@ -219,8 +219,8 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         AddFile("global.json", $$"""
             {
               "sdk": {
-                "rollForward": "latestMinor",
-                "version": "11.0.101"
+                "rollForward": "disable",
+                "version": "{{DotNetSdk.Version}}"
               },
               "msbuild-sdks": {
             {{sdks}}
@@ -319,7 +319,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         List<string> processArguments,
         (string Name, string Value)[]? environmentVariables)
     {
-        var dotnetPath = await DotNetSdk.GetAsync(NetSdkVersion.Net110);
+        var dotnetPath = DotNetSdk.Host;
         var dotnetRoot = Path.GetDirectoryName(dotnetPath.Value)
                          ?? throw new InvalidOperationException("Cannot resolve dotnet root.");
         var configureEnvironment = BuildEnvironmentConfigurator(dotnetPath, dotnetRoot, environmentVariables);
@@ -387,8 +387,7 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
             variables.Set("NUGET_PACKAGES", packageDirectory / "packages");
             variables.Set("NUGET_SCRATCH", packageDirectory / "nuget-scratch");
             variables.Set("NUGET_PLUGINS_CACHE_PATH", packageDirectory / "nuget-plugins-cache");
-            if (msbuildSdksPath is not null)
-                variables.Set("MSBuildSDKsPath", msbuildSdksPath);
+            variables.Set("MSBuildSDKsPath", msbuildSdksPath);
 
             if (callerEnvironment is not null)
                 foreach (var (name, value) in callerEnvironment)
@@ -409,24 +408,15 @@ public sealed class SdkProjectBuilder : IAsyncDisposable
         key.StartsWith("RUNNER_", StringComparison.Ordinal) ||
         key.StartsWith("VSTEST", StringComparison.OrdinalIgnoreCase);
 
-    private static string? ResolveMsBuildSdksPath(string dotnetRoot)
+    // The Sdks folder of the SDK global.json pins: a consumer here pins it with rollForward disable, and a variable
+    // inherited from the test run's own SDK must not point MSBuild at another one.
+    private static string ResolveMsBuildSdksPath(string dotnetRoot)
     {
-        var sdkRoot = Path.Combine(dotnetRoot, "sdk");
-        if (!Directory.Exists(sdkRoot))
-            return null;
-
-        var preferred = Path.Combine(sdkRoot, Path.GetFileName(dotnetRoot));
-        var sdkPath = Directory.Exists(preferred)
-            ? preferred
-            : Directory.GetDirectories(sdkRoot)
-                .OrderByDescending(static p => Path.GetFileName(p), StringComparer.OrdinalIgnoreCase)
-                .FirstOrDefault();
-
-        if (sdkPath is null)
-            return null;
-
-        var path = Path.Combine(sdkPath, "Sdks");
-        return Directory.Exists(path) ? path : null;
+        var path = Path.Combine(dotnetRoot, "sdk", DotNetSdk.Version, "Sdks");
+        return Directory.Exists(path)
+            ? path
+            : throw new InvalidOperationException(
+                $"The SDK {DotNetSdk.Version} that global.json pins is not installed under {dotnetRoot}; install it, as CI's setup-dotnet does.");
     }
 
     private static bool IsTransientSdkError(string output) =>
