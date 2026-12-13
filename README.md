@@ -80,10 +80,7 @@ A build counts as CI when one of these variables is set. `CI`, `GITHUB_ACTIONS`,
 and `JB_SPACE_API_URL` count when set, and `BUILD_ID` with `BUILD_URL` or `PROJECT_ID`. A change of CI mode
 compiles again, so `GITHUB_ACTIONS=true dotnet build` after a local Debug build reports what CI reports.
 
-The SDK leaves `RestoreUseStaticGraphEvaluation` to NuGet's default since 6.2. 6.0 and 6.1 set it to `true`, which
-a solution's restore never sees, but a target that restores a generated project inside a build does, and
-that restore wrote no `project.assets.json` (NETSDK1004, nami's test fixtures, 2026-12-11). The build stops with a `POLICY:` error
-on a .NET SDK older than 11.0.100 and on a `Microsoft.NET.Test.Sdk` reference in a project with
+The build stops with a `POLICY:` error on a .NET SDK older than 11.0.100 and on a `Microsoft.NET.Test.Sdk` reference in a project with
 `UseMicrosoftTestingPlatform` set to `true`.
 
 The `ANcpLua.NET.Sdk.Templates` package scaffolds a solution in this shape:

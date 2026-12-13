@@ -138,7 +138,10 @@ never saw it, because the solution's metaproject does not import `Directory.Buil
 nami.slnx` ran `RestoreTask`, not the static-graph `RestoreTaskEx`, 2026-12-11). It reached only a restore
 that starts at a project, such as a target that restores a generated project inside a build, and there the
 restore wrote no `project.assets.json`: NETSDK1004 in nami's fixtures (nami needed a shim, 7d30ac9) and in
-`SdkTests.Build_WhenATargetRestoresAGeneratedProjectInASolutionBuild_TheGeneratedProjectBuilds`.
+`SdkTests.Build_WhenATargetRestoresAGeneratedProjectInASolutionBuild_TheGeneratedProjectBuilds`. It saves no time
+worth a default either: a forced `dotnet restore` of nami.slnx and Paperless.slnx with the property passed as
+`true` took 0.54 to 0.61 s against 0.25 to 0.33 s with `false` while build servers ran, and 0.62 to 0.68 s against
+0.87 to 1.01 s with `--disable-build-servers` (this Mac, warm package cache, 2026-12-13).
 
 **CI detection.** 15 conditions over 17 variables (`SdkTests.CiDetection_FollowsWhatTheBuildServiceSets`
 has a case for each). A flag counts when it is set to anything but `0` or a word MSBuild reads as false
