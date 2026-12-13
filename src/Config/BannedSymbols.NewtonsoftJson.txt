@@ -1,0 +1,13 @@
+// Newtonsoft.Json (RS0030): System.Text.Json is the serializer of the ANcpLua repositories. ANcpLua.Analyzers
+// removed its own check (AL1702) in 3.3.0 and names this list as the way to ban the package
+// (docs/rules/AL1702_AvoidNewtonsoftJson.md, 2026-12-11). None of the eight consumers used the namespace in
+// code on 2026-12-11; nami and Paperless pin the package only for a transitive dependency.
+N:Newtonsoft
+N:Newtonsoft.Json
+N:Newtonsoft.Json.Bson
+N:Newtonsoft.Json.Converters
+N:Newtonsoft.Json.Linq
+N:Newtonsoft.Json.Linq.JsonPath
+N:Newtonsoft.Json.Schema
+N:Newtonsoft.Json.Serialization
+N:Newtonsoft.Json.Utilities

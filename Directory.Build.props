@@ -40,4 +40,10 @@
   </PropertyGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)src\Config\Rules.props" Condition="'$(EnableEditorConfigDogfooding)' == 'true'" />
+
+  <!-- The package ships the banned-API analyzer beside Rules.props; from source the folder is empty, so the
+       projects reference the analyzer package. src/ANcpLua.NET.Sdk.csproj names it itself, to pack its files. -->
+  <ItemGroup Condition="'$(EnableEditorConfigDogfooding)' == 'true' AND '$(MSBuildProjectName)' != 'ANcpLua.NET.Sdk'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

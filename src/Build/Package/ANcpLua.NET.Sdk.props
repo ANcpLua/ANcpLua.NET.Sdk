@@ -6,9 +6,11 @@
     <Sdk Name="ANcpLua.NET.Sdk" /> alone, and a reference would build without the rule set and without a
     word: a Release library with an unused private member failed with IDE0051 on 5.1.25 and built clean on
     6.0 (review of 2026-12-11). Renovate merges ANcpLua.* majors on green CI, so the build fails here
-    instead. The Sdk element does not import this file.
+    instead. The Sdk element does not import this file. ExcludeAssets="build;buildTransitive" keeps NuGet from
+    importing it, so the package also carries ANcpLua.NET.Sdk.NoPackage.cs as a content file with the same message
+    in an #error; this target runs before CoreCompile, so a plain reference reports ANCPSDK004 and not CS1029.
   -->
-  <Target Name="_ANcpLuaSdkIsNoPackage" BeforeTargets="Build">
+  <Target Name="_ANcpLuaSdkIsNoPackage" BeforeTargets="CoreCompile;Build">
     <Error Code="ANCPSDK004"
            Text="ANcpLua.NET.Sdk 6 is an MSBuild SDK, not a package: this reference no longer brings the rule set. Remove the PackageReference or GlobalPackageReference to ANcpLua.NET.Sdk, put &lt;Sdk Name='ANcpLua.NET.Sdk' /&gt; in the root Directory.Build.props and pin the version under msbuild-sdks in global.json (README of ANcpLua.NET.Sdk, 'Moving to 6.0')." />
   </Target>

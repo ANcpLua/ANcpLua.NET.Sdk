@@ -31,8 +31,9 @@ public sealed class PackageFixture : IAsyncLifetime
         {
             var result = await ProcessWrapper.Create("dotnet")
                 .WithArguments(
-                    "pack", project, "-c", "Release",
-                    "-p:Version=" + Version, "-p:NuspecProperties=version=" + Version,
+                    // Version alone: each project adds version=$(Version) to its NuspecProperties, and a global
+                    // NuspecProperties would replace the rest of them, such as the analyzer path the SDK packs.
+                    "pack", project, "-c", "Release", "-p:Version=" + Version,
                     "--output", _packageDirectory.FullPath)
                 .WithValidation(ProcessValidationMode.None)
                 .ExecuteBufferedAsync(cancellationToken);
