@@ -39,8 +39,8 @@ SDK variant before). A consumer names the SDK in its root `Directory.Build.props
    `nami.mcp.esproj`, 2026-12-10). The exception is `Build/Package/ANcpLua.NET.Sdk.props`: NuGet imports
    it only for a package reference to the SDK, which is wrong in any project type, so its error has no guard.
 2. **A project's own value wins**: a default has `Condition="'$(Property)' == ''"`.
-3. **No packages, no versions**: the SDK adds no `PackageReference` and defines no version property. A
-   consumer declares its packages in its own `Directory.Packages.props`, where its update bot sees them.
+3. **One package, no versions**: the SDK adds one package, ANcpLua.Ward (since 6.1, `Build/Common/Common.props`),
+   and defines no version property. A consumer declares its other packages in its own `Directory.Packages.props`, where its update bot sees them.
    The one analyzer the rule set needs, Microsoft.CodeAnalysis.BannedApiAnalyzers, travels inside the SDK
    package (`tools/BannedApiAnalyzers/`, added as `Analyzer` items by `Config/Rules.props`), as the .NET
    analyzers travel inside Microsoft.NET.Sdk.

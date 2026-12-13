@@ -107,7 +107,7 @@ in Rider.
 
 RS0030 reports a call to a banned API: local file times, `StringComparison.InvariantCulture`,
 `Enum.TryParse` without `ignoreCase`, `new CultureInfo(string)`, `System.Tuple` and the `Newtonsoft`
-namespaces; the clock is Ward's (WD3001). Each line of
+namespaces; the clock is Ward's (WD3001, outside test projects). Each line of
 `Config/BannedSymbols.txt` and `Config/BannedSymbols.NewtonsoftJson.txt` names the replacement. The package
 ships Microsoft.CodeAnalysis.BannedApiAnalyzers beside them, so no package reference is needed; a project that
 references that package itself keeps its version, and the SDK's copy steps aside.
@@ -224,9 +224,10 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
    `Config/BannedSymbols.NewtonsoftJson.txt`, a warning in a Debug build and an error in CI and Release.
    6.0.0 to 6.1.x had no list; 5.x gave it to its project-SDK consumers only. Replace each call with what
    the message names. The clock (`DateTime.Now`, `DateTime.UtcNow` and the `DateTimeOffset` pair) is not on
-   the list: Ward's WD3001 reports it since 6.1. A repository that copied 5.1.28's `BannedSymbols.txt` after 6.0, as Paperless and ErrorOrX did, removes
-   its copy: each line the SDK's list also has is reported as RS0031 (duplicate), 42 in ErrorOrX and 51 in
-   Paperless on 2026-12-11. The SDK's list is 5.1.28's without the six `Math.Round` and `MathF.Round` lines
+   the list: Ward's WD3001 reports it since 6.1, outside test projects and unless `<Ward>off</Ward>`. A
+   repository that copied 5.1.28's `BannedSymbols.txt` after 6.0, as Paperless and ErrorOrX did, removes
+   its copy: each line the SDK's list also has is reported as RS0031 (duplicate), 38 in ErrorOrX and 47 in
+   Paperless (identical entries, 2026-12-13). The SDK's list is 5.1.28's without the six `Math.Round` and `MathF.Round` lines
    (ANcpLua.Analyzers dropped that check as AL1314 in 3.3.0, because the rounding mode is the calculation's
    decision). The `Microsoft.CodeAnalysis.BannedApiAnalyzers` reference can go too; kept, it wins over the
    SDK's copy of the analyzer.

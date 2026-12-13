@@ -201,7 +201,8 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   project-SDK consumers only. 6.2 left out the six `Math.Round`/`MathF.Round` bans: ANcpLua.Analyzers removed
   the same check (AL1314) in 3.3.0, because the rounding mode is the calculation's decision. It left out the
   four clock bans (`DateTime.Now`, `UtcNow`, the `DateTimeOffset` pair) too: Ward's WD3001, which the SDK installs
-  since 6.1, reports those reads where `TimeProvider` exists, and the ban reported each a second time
+  since 6.1, reports those reads where `TimeProvider` exists (not in test projects, not with `<Ward>off</Ward>`),
+  and the ban reported each a second time
   (`SdkTests.Build_WhenCodeCallsABannedApi_*` checks one report each).
 
 ## First-party library references

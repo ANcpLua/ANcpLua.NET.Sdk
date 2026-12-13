@@ -5,8 +5,10 @@
 // check (AL1314) in 3.3.0 because the right rounding mode is a decision of the calculation and the mechanical
 // fix keeps today's result (its docs/rules/AL1314_UseExplicitMidpointRounding.md, 2026-12-11).
 // Not here since 6.2 either: DateTime.Now, DateTime.UtcNow and the DateTimeOffset pair. Ward's WD3001, which the SDK
-// installs in every C# project since 6.1, reports them where System.TimeProvider exists; a ban here reported each such
-// read a second time, and also where no TimeProvider exists (netstandard2.0, a TimeProvider polyfill), 2026-12-13.
+// installs in every C# project since 6.1, reports them where System.TimeProvider exists, outside test projects and
+// without <Ward>off</Ward> (Ward 0.1.2); a ban here reported each such read a second time, and also where no
+// TimeProvider exists (netstandard2.0, a TimeProvider polyfill), 2026-12-13. The two Enum.TryParse(Type, …, out object)
+// lines had no @ on the out parameter until 6.2, so they matched nothing.
 
 // File times in local time.
 P:System.IO.FileSystemInfo.CreationTime;Use CreationTimeUtc instead
@@ -40,8 +42,8 @@ P:System.StringComparer.InvariantCulture;Do you mean Ordinal?
 P:System.StringComparer.InvariantCultureIgnoreCase;Do you mean OrdinalIgnoreCase?
 
 // Enum parsing whose case sensitivity the call does not say.
-M:System.Enum.TryParse(System.Type,System.String,System.Object);Use an overload with a ignoreCase argument
-M:System.Enum.TryParse(System.Type,System.ReadOnlySpan{System.Char},System.Object);Use an overload with a ignoreCase argument
+M:System.Enum.TryParse(System.Type,System.String,System.Object@);Use an overload with a ignoreCase argument
+M:System.Enum.TryParse(System.Type,System.ReadOnlySpan{System.Char},System.Object@);Use an overload with a ignoreCase argument
 M:System.Enum.TryParse``1(System.String,``0@);Use an overload with a ignoreCase argument
 M:System.Enum.TryParse``1(System.ReadOnlySpan{System.Char},``0@);Use an overload with a ignoreCase argument
 

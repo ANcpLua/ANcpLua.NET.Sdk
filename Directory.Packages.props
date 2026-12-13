@@ -18,7 +18,7 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0"/>
   </ItemGroup>
 
-  <!-- The banned-API analyzer the SDK package ships in Config/BannedApiAnalyzers/ (src/Config/Rules.props). -->
+  <!-- The banned-API analyzer the SDK package ships in tools/BannedApiAnalyzers/ (src/Config/Rules.props). -->
   <ItemGroup Label="Analyzers">
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0"/>
   </ItemGroup>

@@ -54,7 +54,7 @@ Terms used below:
   2026-12-11). 6.2 brings the list back for every C# project with the analyzer inside the SDK package
   (`Config/Rules.props`), without the six `Math.Round` lines that ANcpLua.Analyzers dropped as AL1314 and
   without the four clock lines (`DateTime.Now`, `UtcNow` and the `DateTimeOffset` pair), which Ward's WD3001
-  reports since 6.1. So BannedApiAnalyzers is an analyzer the SDK brings, and its generated file keeps the
+  reports since 6.1 outside test projects. So BannedApiAnalyzers is an analyzer the SDK brings, and its generated file keeps the
   authors' states.
 - Unity and Unreal inspections, and languages other than C#.
 - The second half of G2, the same findings on a laptop and in CI for one commit. The set removes the
