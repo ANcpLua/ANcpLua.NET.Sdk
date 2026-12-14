@@ -30,7 +30,7 @@
       "datatype": "string",
       "defaultValue": "__PACK_TIME_DOTNET_SDK_VERSION__",
       "replaces": "ANCPLUA_DOTNET_SDK_VERSION_PLACEHOLDER",
-      "description": ".NET SDK version pinned in global.json (with rollForward=latestPatch). Defaults to the version this template pack was built against."
+      "description": ".NET SDK version pinned in global.json (with rollForward=patch). Defaults to the version this template pack was built against."
     },
     "SdkVersion": {
       "type": "parameter",
