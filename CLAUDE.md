@@ -68,7 +68,7 @@ pwsh ./build.ps1 -Version <x.y.z>   # local pack only; CI computes the version (
 dotnet run --project tools/ConfigFilesGenerator  # -> src/Config/Compiler.editorconfig, Analyzer.*.editorconfig
 ```
 
-`global.json` pins .NET SDK `11.0.101` (rollForward `latestFeature`, prerelease allowed) and
+`global.json` pins .NET SDK `11.0.101` (rollForward `latestPatch`, prerelease allowed) and
 sets the test runner to `Microsoft.Testing.Platform`. Its `sdk.version` also decides the
 Microsoft.CodeAnalysis.NetAnalyzers version the generator reads and the .NET SDK the templates pin.
 

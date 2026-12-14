@@ -21,7 +21,7 @@ repository that referenced `ANcpLua.Ward` itself removes that reference when it 
 {
   "sdk": {
     "version": "11.0.101",
-    "rollForward": "latestFeature"
+    "rollForward": "latestPatch"
   },
   "msbuild-sdks": {
     "ANcpLua.NET.Sdk": "6.0.0"
