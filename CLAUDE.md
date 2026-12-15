@@ -17,7 +17,7 @@ variables. The "code" is mostly `.props`/`.editorconfig`.
 ## Framework conventions
 
 Branch protection, auto-merge, release flow, and the cross-repo bootstrap rules for
-the ANcpLua framework repos (ANcpLua.Roslyn.Utilities and this SDK; ANcpLua.Analyzers counts as archived since 2026-12-12, Ward replaced it) are
+the ANcpLua framework repos (ANcpLua.Roslyn.Utilities and this SDK; ANcpLua.Analyzers is archived on GitHub since 2026-12-15, Ward replaced it) are
 documented once at
 [ANcpLua/renovate-config](https://github.com/ANcpLua/renovate-config#ancplua-framework-conventions--renovate-config).
 This file documents conventions specific to *this* repo only.
