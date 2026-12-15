@@ -13,7 +13,7 @@
   <!-- Roslyn of the SDK band in global.json (11.0.1xx ships the 5.12 compiler): the generator loads the
        SDK's own analyzers next to it. Raise these with global.json's sdk.version. -->
   <ItemGroup Label="Roslyn">
-    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0"/>
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0"/>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0"/>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0"/>
   </ItemGroup>
