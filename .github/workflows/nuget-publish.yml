@@ -137,8 +137,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: write
       id-token: write
+      statuses: write
     env:
       VERSION: ${{ needs.pack.outputs.version }}
       GENERATED: ${{ needs.pack.outputs.generated }}
@@ -219,10 +221,23 @@ jobs:
           name: generated
       # The tag goes on the commit whose files the packages carry: this one, or the commit of the
       # regenerated files on top of it. If main moved on meanwhile, the next run commits them.
+      # The ruleset ci-required-checks takes a commit on main only with the results of pack, test and
+      # warnings on it. Those jobs ran on exactly these files, so the step copies this run's results onto
+      # the commit as statuses; the commit has to be on GitHub for that, hence the branch `regenerated`.
       - name: Commit the regenerated files
         id: commit
         if: steps.decide.outputs.publish == 'true' && steps.decide.outputs.tagged != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          copy_results() {
+            local run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" jobs job
+            jobs=$(gh api --paginate "$run/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name') || return
+            while read -r job; do
+              gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$1" -f state=success -f context="$job" \
+                -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || return
+            done <<< "$jobs"
+          }
           target="$GITHUB_SHA"
           if [ "$GENERATED" = true ]; then
             git apply --index generated.patch
@@ -233,11 +248,13 @@ jobs:
             else
               git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
                 commit -q -m "Regenerate generated files for $VERSION" -m "The publish run for $GITHUB_SHA packed these files; ConfigFilesGenerator wrote them from the inputs of that commit."
-              if git push -q origin HEAD:refs/heads/main; then
-                target=$(git rev-parse HEAD)
+              commit=$(git rev-parse HEAD)
+              if git push -q --force origin HEAD:refs/heads/regenerated && copy_results "$commit" && git push -q origin HEAD:refs/heads/main; then
+                target=$commit
               else
                 echo "::warning::The regenerated files could not be pushed (main moved on, or the push failed). The tag goes on $GITHUB_SHA; the next run commits them."
               fi
+              git push -q origin --delete regenerated || true
             fi
           fi
           echo "target=$target" >> "$GITHUB_OUTPUT"

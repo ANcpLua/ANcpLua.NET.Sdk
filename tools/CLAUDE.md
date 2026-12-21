@@ -14,9 +14,11 @@ dotnet run --project tools/ConfigFilesGenerator
 - `src/Config/Compiler.editorconfig` - the IDE rules of the installed SDK's code-style analyzers
 - `src/Config/Analyzer.<package>.editorconfig` - every rule of each analyzer package the generator finds
 
-It finds packages in the `PackageReference` items under `src/` (versions from `Directory.Packages.props`)
-and their dependencies, and takes Microsoft.CodeAnalysis.NetAnalyzers at the version of `global.json`'s
-`sdk.version`, the package that ships with that SDK.
+It finds packages in the `PackageReference` and `GlobalPackageReference` items of the project, props and
+targets files under `src/`, and their dependencies, except ANcpLua.Ward, whose rules keep the states Ward
+gives them. A version comes from the item, else from `Directory.Packages.props`, else it is the newest on
+nuget.org, prereleases included; an item whose version is a `$(...)` property is skipped. It takes Microsoft.CodeAnalysis.NetAnalyzers at the version of
+`global.json`'s `sdk.version`, the package that ships with that SDK.
 
 The generator keeps the severity and the comment lines a rule already has. In the curated files of the
 shared rule set (`Compiler.editorconfig` and `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig`)

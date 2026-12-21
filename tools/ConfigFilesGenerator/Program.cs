@@ -596,6 +596,10 @@ IEnumerable<(string Id, string? Version)> GetReferencedNuGetPackages()
     var emittedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     foreach (var (name, rawVersion) in ScanNuGetPackageReferences(rootFolder / "src"))
     {
+        // The SDK installs Ward, and Ward's rules keep the states Ward gives them (docs/specs/shared-rule-set.md).
+        if (string.Equals(name, "ANcpLua.Ward", StringComparison.OrdinalIgnoreCase))
+            continue;
+
         var version = rawVersion ?? centralPackageVersions.GetValueOrDefault(name);
         if (version is not null && version.Contains("$(", StringComparison.Ordinal))
             continue;
