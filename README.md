@@ -24,7 +24,7 @@ repository that referenced `ANcpLua.Ward` itself removes that reference when it 
     "rollForward": "patch"
   },
   "msbuild-sdks": {
-    "ANcpLua.NET.Sdk": "6.0.0"
+    "ANcpLua.NET.Sdk": "6.2.17"
   }
 }
 ```
@@ -97,7 +97,7 @@ formatting, API-design conventions and other cosmetic or house-style rules are o
 reports a concern, Rider's inspection for it is off. [docs/specs/shared-rule-set.md](docs/specs/shared-rule-set.md)
 has the curation and the measurements.
 
-An analyzer package a repository adds itself, such as ANcpLua.Ward, xunit.analyzers or
+An analyzer package a repository adds itself, such as xunit.analyzers or
 AwesomeAssertions.Analyzers, keeps the states its authors gave its rules. To deviate from the set, set
 the rule in the repository's own `.editorconfig` under `[*.cs]`; it overrides the set in the build and
 in Rider.
@@ -105,7 +105,7 @@ in Rider.
 RS0030 reports a call to a banned API: local file times, `StringComparison.InvariantCulture`,
 `Enum.TryParse` without `ignoreCase`, `new CultureInfo(string)`, `System.Tuple` and the `Newtonsoft`
 namespaces; the clock is Ward's (WD3001, outside test projects). Each line of
-`Config/BannedSymbols.txt` and `Config/BannedSymbols.NewtonsoftJson.txt` names the replacement. The package
+`Config/BannedSymbols.txt` names the replacement; for `Newtonsoft` it is `System.Text.Json`. The package
 ships Microsoft.CodeAnalysis.BannedApiAnalyzers beside them, so no package reference is needed; a project that
 references that package itself keeps its version, and the SDK's copy steps aside.
 
@@ -240,7 +240,7 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
 ## Related
 
 - [Ward](https://github.com/ANcpLua/Ward) — `ANcpLua.Ward`, rules for mistakes coding agents make, and the
-  `ward` command that gives each rule's fix; a repository references the package itself.
+  `ward` command that gives each rule's fix; the SDK installs the package
 - [ANcpLua.Roslyn.Utilities](https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities) — source generator utilities
 
 ---

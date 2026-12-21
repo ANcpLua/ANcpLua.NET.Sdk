@@ -50,12 +50,12 @@ Terms used below:
   the package's default (checked 2026-12-11 for ANcpLua.Analyzers 3.2.0, xunit.analyzers,
   AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.BannedApiAnalyzers and System.ClientModel), so 6.0,
   which injects no package, dropped them without a change of state. It also dropped the banned-API list
-  (`BannedSymbols.txt`, 48 lines), which is a state of its own and not a package default (debunk D4.7,
-  2026-12-11). 6.2 brings the list back for every C# project with the analyzer inside the SDK package
-  (`Config/Rules.props`), without the six `Math.Round` lines that ANcpLua.Analyzers dropped as AL1314 and
-  without the four clock lines (`DateTime.Now`, `UtcNow` and the `DateTimeOffset` pair), which Ward's WD3001
-  reports since 6.1 outside test projects. So BannedApiAnalyzers is an analyzer the SDK brings, and its generated file keeps the
-  authors' states.
+  (`BannedSymbols.txt`, 48 lines), which is a state of its own and not a package default. 6.2 brings the
+  list back for every C# project with the analyzer inside the SDK package (`Config/Rules.props`), without the
+  six `Math.Round`/`MathF.Round` lines that ANcpLua.Analyzers dropped as AL1314 and without the four clock
+  lines (`DateTime.Now`, `UtcNow` and the `DateTimeOffset` pair), which Ward's WD3001 reports since 6.1
+  outside test projects. So BannedApiAnalyzers is an analyzer the SDK brings, and its generated file keeps
+  the authors' states.
 - Unity and Unreal inspections, and languages other than C#.
 - The second half of G2, the same findings on a laptop and in CI for one commit. The set removes the
   one cause it had here (code-style rules that ran only in CI and Release builds), but no
@@ -117,6 +117,7 @@ What held before this change, and what the probes for it showed. Commits are of 
 | `Rider.editorconfig` | 341 Rider inspections | hand |
 | `CodingStyle.editorconfig`, `NamingConvention.editorconfig` | style preferences that cleanup applies; they report nothing | hand |
 | `Analyzer.Microsoft.CodeAnalysis.Analyzers.editorconfig` | the RS rules of the Roslyn SDK analyzers, at their defaults (out of scope above) | the generator |
+| `Analyzer.Microsoft.CodeAnalysis.BannedApiAnalyzers.editorconfig` | RS0030, RS0031 and RS0035, at their defaults; `BannedSymbols*.txt` name the banned APIs | the generator |
 
 A rule has two states. On is `warning` or `error` with a `# Fix:` line that names the text edit.
 Off is `none` with an `# Off:` line that names the reason. There is no `suggestion`: a finding that
@@ -177,9 +178,8 @@ now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
   kept it off, and a `NoWarn` hid it even next to the key `warning`.
 - RSEXPERIMENTAL002 is the experimental-API id of Roslyn's interceptor API
   (`GetInterceptableLocation`). With Microsoft.CodeAnalysis.CSharp 4.12.0 a call to it was an error,
-  and a global key `none` silenced it, so the compiler honours the key. With 5.12.0, the SDK's
-  `RoslynVersion` and the version it gives generators, the call reported nothing: the API is no
-  longer experimental. The id needs neither a `NoWarn` nor a key, and the set has none for it. No
+  and a global key `none` silenced it, so the compiler honours the key. With 5.12.0 the call reported
+  nothing: the API is no longer experimental. The id needs neither a `NoWarn` nor a key, and the set has none for it. No
   ANcpLua repository set `UseInterceptors` (searched 2026-12-11).
 
 **Code style analyzers (IDE), 13 on, 110 off.**
@@ -253,7 +253,7 @@ the version in `global.json`:
 ```
 
 ```json
-"msbuild-sdks": { "ANcpLua.NET.Sdk": "6.0.0" }
+"msbuild-sdks": { "ANcpLua.NET.Sdk": "6.2.17" }
 ```
 
 MSBuild imports the SDK's `Sdk.props` at the top of that file; it imports the build defaults and
@@ -262,7 +262,7 @@ still change what they set. The projects keep `Microsoft.NET.Sdk` or `Microsoft.
 
 An `Sdk` element takes no condition and reaches every project under the file, not only the C# ones.
 Until 5.1 a repository without the SDK referenced the package with a `GlobalPackageReference`, and on
-nami (2026-12-10, RefTrace's WP3) the JavaScript project `nami.mcp.esproj` then failed its restore with
+nami (2026-12-10) the JavaScript project `nami.mcp.esproj` then failed its restore with
 NU1012, "Platform version is not present for one or more target frameworks"
 (learn.microsoft.com/nuget/reference/errors-and-warnings/nu1012), until the reference carried a
 condition on `.esproj`. So every group in `Rules.props` and `Common.props` applies to `.csproj` projects
@@ -282,7 +282,7 @@ decides the same way. What it keeps: its deviations.
 
 A code-style option with a severity suffix, such as `csharp_style_prefer_switch_expression =
 true:suggestion`, decides that rule's severity in a build over its `dotnet_diagnostic.<id>.severity`
-key: probed on SDK 11.0.101 with IDE0066 (ANcpLua.Analyzers, WP8, 2026-12-10), the suffix
+key: probed on SDK 11.0.101 with IDE0066 (ANcpLua.Analyzers, 2026-12-10), the suffix
 `suggestion` or `silent` silenced the rule even next to `severity = warning`. The set's own files use
 no suffix. A repository keeps no suffixed option for a rule the set turns on, or it lowers that rule
 without a visible key; the options of IDE0044, IDE0059, IDE0060, IDE0062, IDE0066, IDE0250, IDE0251
@@ -322,17 +322,17 @@ jb 2026.3.1's answer unchanged (A8), so a Rider deviation goes in the `.editorco
   meant to keep it off before the generator has run (not observed yet: no SDK has added a rule since).
   Deciding it means replacing that line with a fix or a reason.
 - A WD rule's state changes in Ward (`src/Ward.Cli/Catalog.cs`, which sets each rule's default), not
-  here. A repository gets the states of the ANcpLua.Ward version it pins itself. ANcpLua.Analyzers, whose
-  AL rules this line named until 2026-12-12, counts as archived.
-- After raising jb, refresh the inspection list with the new jb on the `PATH` (this repository pins
-  none) and run `dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
+  here. A repository gets the states of the ANcpLua.Ward version that its SDK version installs
+  (`src/Build/Common/Common.props`).
+- After raising jb in `.config/dotnet-tools.json`, run `dotnet tool restore`, refresh the inspection list
+  and run `dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj
   --filter-class "*RuleSetTests"`. A1's test names every inspection that the new jb reports as a
   warning or an error by default and that `Rider.editorconfig` does not decide. The `jq` filter keeps
   the id, the default level and the categories of each such inspection that has a `CSHARP.` category
   or none.
 
   ```sh
-  jb inspectcode --dumpIssuesTypes --no-updates -o=issues.sarif
+  dotnet jb inspectcode --dumpIssuesTypes --no-updates -o=issues.sarif
   jq -r '.runs[0].tool.driver.rules[]
     | [.id, (.defaultConfiguration.level // ""), ([.relationships[]?.target.id] | join(","))]
     | select(.[1] == "warning" or .[1] == "error")
@@ -355,7 +355,7 @@ When jb reports a C# inspection as a warning or an error by default, then `Rider
 decides it.
 
 **Proof:** `RuleSetTests.RiderFile_DecidesEveryInspectionThatWarnsByDefault` passes against the list
-of jb 2026.3.1 (341 inspections decided).
+of jb 2026.3.2 (341 inspections decided).
 
 ### A2
 

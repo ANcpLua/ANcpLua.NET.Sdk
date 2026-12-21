@@ -1,5 +1,5 @@
 # C# inspections that jb reports as warnings or errors by default, plus those without a category.
-# jb 2026.3.1, read 2026-12-09. Columns: id, default level, categories. docs/specs/shared-rule-set.md has the command.
+# jb 2026.3.2, read 2026-12-22. Columns: id, default level, categories. docs/specs/shared-rule-set.md has the command.
 AccessRightsInText	warning	CSHARP.CodeSmell
 AccessToDisposedClosure	warning	CSHARP.CodeSmell,VBASIC.CodeSmell
 AccessToForEachVariableInClosure	warning	CSHARP.CodeSmell,VBASIC.CodeSmell

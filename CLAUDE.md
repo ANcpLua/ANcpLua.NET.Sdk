@@ -9,7 +9,7 @@ This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11
 `Microsoft.NET.Sdk` or `Microsoft.NET.Sdk.Web` in every project and names this SDK once, with
 `<Sdk Name="ANcpLua.NET.Sdk" />` in its root `Directory.Build.props`, the version pinned under
 `msbuild-sdks` in `global.json`. The SDK sets project-neutral build and restore defaults and the
-language conventions 6.0 introduces for every consumer, imports the shared rule set (with the banned-API
+language conventions for every consumer, imports the shared rule set (with the banned-API
 list and the analyzer that reads it, shipped inside the package since 6.2) and runs its build checks. It adds
 one package, ANcpLua.Ward (since 6.1, 2026-12-12; `<Ward>off</Ward>` turns it off), and defines no version
 variables. The "code" is mostly `.props`/`.editorconfig`.
@@ -34,9 +34,8 @@ package mode ended too: `build/` and `buildTransitive/ANcpLua.NET.Sdk.props`
 (`src/Build/Package/ANcpLua.NET.Sdk.props`) now fail the build with ANCPSDK004, because a reference
 would otherwise build without the rule set and without a word, and Renovate merges ANcpLua.* majors on
 green CI (ANcpLua.Roslyn.Utilities pins the SDK under a Renovate comment). A reference with
-`ExcludeAssets="build;buildTransitive"` skips those files and built clean until 6.1.x (debunk D4.5,
-2026-12-11), so the package also carries `contentFiles/cs/any/ANcpLua.NET.Sdk.NoPackage.cs`, whose `#error`
-(CS1029) names ANCPSDK004. Only a reference that also excludes `contentFiles` gets past both, and NuGet then
+`ExcludeAssets="build;buildTransitive"` skips those files and built clean until 6.1.x, so the package also
+carries `contentFiles/cs/any/ANcpLua.NET.Sdk.NoPackage.cs`, whose `#error` (CS1029) names ANCPSDK004. Only a reference that also excludes `contentFiles` gets past both, and NuGet then
 adds nothing of the package to the project: there is nothing left for the package to run, so that case
 stays open by construction.
 `README.md` ("Moving to 6.0") lists what a consumer changes.
@@ -86,8 +85,6 @@ dotnet test --project tests/ANcpLua.Sdk.Tests/ANcpLua.Sdk.Tests.csproj    # CI: 
 and runs Rider's inspections on it, both under the shared rule set the repository dogfoods, and fails
 on any warning or error of either engine. Fix each finding as a text edit; the spec says which rules
 are on and why. No project file of this repository has a `NoWarn`, so `ref warnings` hides nothing.
-On this Mac (2026-12-11, 6.0 branch) the `ref warnings` step took 19 to 47 s and the tests 25 s to
-1 min 30 s for 52 to 56 tests, depending on what else ran.
 
 ## SDK import chain
 
@@ -150,8 +147,8 @@ when it is set: `JENKINS_URL`, `BITBUCKET_BUILD_NUMBER`, `CODEBUILD_BUILD_ID`, `
 `obj/*.CoreCompileInputs.cache` is unchanged, and that hash leaves out the properties that make a warning an
 error. Common.props adds `ContinuousIntegrationBuild`, `TreatWarningsAsErrors`, `WarningsAsErrors`,
 `WarningsNotAsErrors` and `NoWarn` to it (`CoreCompileCache` items), so `GITHUB_ACTIONS=true dotnet build`
-after a Debug build fails as a clean build does; until 6.1.x it ended with exit 0 and no output (debunk D4.4,
-`SdkTests.Build_InCiAfterALocalDebugBuild_CompilesAgainAndFailsOnTheWarning`).
+after a Debug build fails as a clean build does; until 6.1.x it ended with exit 0 and no output
+(`SdkTests.Build_InCiAfterALocalDebugBuild_CompilesAgainAndFailsOnTheWarning`).
 
 `src/Config/Rules.props` sets four properties without a condition: `EnableNETAnalyzers`,
 `EnforceCodeStyleInBuild` (both `true`), `AnalysisLevel` `latest` and `AnalysisMode` `None`. A project file or
@@ -181,8 +178,7 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   the build reported on a probe (2026-12-09, jb 2026.3.1).
 - `tools/ConfigFilesGenerator` writes a CA or IDE rule it sees for the first time as `none` with
   "Not curated yet". The package ships no file for ANcpLua.Ward, which the SDK installs, or for what a
-  consumer adds itself (xunit.analyzers, AwesomeAssertions.Analyzers), so those rules keep their authors'
-  states. The generated `Analyzer.ANcpLua.Ward.editorconfig` has no nuspec line: an edit there reaches no consumer.
+  consumer adds itself (xunit.analyzers, AwesomeAssertions.Analyzers), so those rules keep their authors' states.
 - After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
   the command) and decide what `RuleSetTests` then names.
 - The banned APIs (RS0030): `src/Config/BannedSymbols.txt` and `BannedSymbols.NewtonsoftJson.txt`, added to
@@ -192,7 +188,7 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   `src/ANcpLua.NET.Sdk.csproj` references the package to pack its files, Renovate raises it in
   `Directory.Packages.props`, and the generator writes its rules' file. A project that references the package
   itself keeps its own copy, and the shipped one leaves (`_ANcpLuaPreferPackageBannedApiAnalyzers`), since two
-  copies report every ban twice. 6.0.0 to 6.1.x shipped no list (debunk D4.7, 2026-12-11); 5.x gave it to its
+  copies report every ban twice. 6.0.0 to 6.1.x shipped no list; 5.x gave it to its
   project-SDK consumers only. 6.2 left out the six `Math.Round`/`MathF.Round` bans: ANcpLua.Analyzers removed
   the same check (AL1314) in 3.3.0, because the rounding mode is the calculation's decision. It left out the
   four clock bans (`DateTime.Now`, `UtcNow`, the `DateTimeOffset` pair) too: Ward's WD3001, which the SDK installs
@@ -216,7 +212,7 @@ runtime), and its releases and the SDK's ask nothing of each other.
 
 ## Versions
 
-The repository's own projects (the generator, the tests) take their versions from literal
+The repository's own projects (the SDK package, the generator, the tests) take their versions from literal
 `PackageVersion` items in `Directory.Packages.props`, which Renovate's NuGet manager raises; one of them,
 Microsoft.CodeAnalysis.BannedApiAnalyzers, is packed into the SDK, so raising it publishes; the
 Roslyn packages there move with `global.json`'s SDK band. The templates pin their packages in
@@ -270,10 +266,9 @@ stays because nuget.org's trusted publishing policy names it.
   ConfigFilesGenerator and packs what it writes; when that differs from the commit (a new SDK in
   `global.json` brings new CA and IDE rules, for one), the tests read the regenerated files too, and on
   `main` the publish job commits them as github-actions[bot] and tags that commit. Pull after a
-  dependency bump before editing `src/Config`. The generator takes a package version from
-  `Directory.Packages.props` and NetAnalyzers' from `global.json`; a package that neither pins resolves
-  to its newest version on nuget.org, prereleases included, so an upstream release alone can change
-  generated files, and the next push then publishes and commits them.
+  dependency bump before editing `src/Config`. A package without a pinned version resolves to the
+  newest on nuget.org (`tools/CLAUDE.md`), so an upstream release alone can change generated files, and the
+  next push then publishes and commits them.
 - To see what a push shipped, read the run's notice ("Published X.Y.Z from …" or "Nothing to
   publish"; `gh run list --commit "$(git rev-parse <sha>)" --workflow nuget-publish.yml`; a short SHA matches no run, measured 2026-12-12), or `git tag --contains <sha>`
   for the first release that carries the commit. nuget.org's flat-container index lists a new version
