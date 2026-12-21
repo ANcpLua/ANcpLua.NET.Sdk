@@ -44,12 +44,10 @@ SDK variant before). A consumer names the SDK in its root `Directory.Build.props
    The one analyzer the rule set needs, Microsoft.CodeAnalysis.BannedApiAnalyzers, travels inside the SDK
    package (`tools/BannedApiAnalyzers/`, added as `Analyzer` items by `Config/Rules.props`), as the .NET
    analyzers travel inside Microsoft.NET.Sdk.
-4. **One default for every consumer**: the build defaults, and the language conventions 6.0 introduces
-   for every consumer (`LangVersion`, `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile`, warnings
-   as errors in CI and Release; the coordinator's call of 2026-12-11). They were not uniform before, so
-   for some consumers they are new (the root `CLAUDE.md`, "Core defaults", says which). Global usings, `AllowUnsafeBlocks`,
-   `RollForward`, `PackAsTool`, package metadata and container settings differ between repositories and
-   stay in them.
+4. **One default for every consumer**: the build defaults and the language conventions (`LangVersion`,
+   `Nullable`, `ImplicitUsings`, `GenerateDocumentationFile`, warnings as errors in CI and Release).
+   Global usings, `AllowUnsafeBlocks`, `RollForward`, `PackAsTool`, package metadata and container
+   settings differ between repositories and stay in them.
 5. **nuspec**: `<file>` entries are enumerated, not globbed (`Config/*` matched nothing on Windows pack
    agents in v3.3.0). A new file in `Config/` needs its line in `ANcpLua.NET.Sdk.nuspec`. The analyzer's
    files come from `$BannedApiAnalyzersDirectory$`, which `ANcpLua.NET.Sdk.csproj` sets in

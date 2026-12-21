@@ -114,11 +114,7 @@ reaches every project under that `Directory.Build.props`, also one that is not C
 that sets one keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`): five build and
 restore defaults, four language conventions, and the two warnings-as-errors properties, which it sets only in
 CI and Release. It also sets `ContinuousIntegrationBuild`, likewise only while empty, from the environment. The
-language conventions are what 6.0 introduces as one default for every consumer, on the coordinator's call of
-2026-12-11, so no repository restates them. They were not uniform before: the project-SDK consumers had them
-from 5.x, while none of nami, dotcov, ancplua-fprog, ancplua-task-engine and csharp15 set
-`GenerateDocumentationFile`, and csharp15 and ancplua-fprog's root set no `TreatWarningsAsErrors`; for those
-the conventions are new.
+language conventions are one default for every consumer, so no repository restates them.
 
 | Property | Value | Notes |
 |----------|-------|-------|
@@ -148,11 +144,7 @@ has a case for each). A flag counts when it is set to anything but `0` or a word
 (`false`, `no`, `off`): `CI`, `GITHUB_ACTIONS`, `TF_BUILD`, `APPVEYOR`, `GITLAB_CI`, `TRAVIS`, `CIRCLECI`,
 `BUILDKITE`, `DRONE`; so `CI=1` and Woodpecker's `CI=woodpecker` count. A variable that names a build counts
 when it is set: `JENKINS_URL`, `BITBUCKET_BUILD_NUMBER`, `CODEBUILD_BUILD_ID`, `TEAMCITY_VERSION`,
-`JB_SPACE_API_URL`; `BUILD_ID` counts with `BUILD_URL` (Jenkins) or `PROJECT_ID` (Google Cloud Build). Until
-6.1.x each flag had to equal `true` (the .NET CLI's telemetry list), which missed Woodpecker's `CI=woodpecker`,
-the `CI=1` of scripts and agents, and one service variable set alone, as a local run that imitates a service
-sets it (debunk D4.3, 2026-12-11). On the services themselves `CI=true` comes along (Drone, Bitbucket
-Pipelines and AppVeyor document it, read 2026-12-11) and CodeBuild sets `AWS_REGION`, so 6.0 and 6.1 saw those.
+`JB_SPACE_API_URL`; `BUILD_ID` counts with `BUILD_URL` (Jenkins) or `PROJECT_ID` (Google Cloud Build).
 
 **A change of CI mode compiles again.** MSBuild skips `CoreCompile` when the hash in
 `obj/*.CoreCompileInputs.cache` is unchanged, and that hash leaves out the properties that make a warning an
@@ -188,9 +180,9 @@ reasons and the measurements (2026-12-09); read it before changing a severity.
   build reaches every agent, CI run and language server, and jb reported 11 of the 19 analyzer rules
   the build reported on a probe (2026-12-09, jb 2026.3.1).
 - `tools/ConfigFilesGenerator` writes a CA or IDE rule it sees for the first time as `none` with
-  "Not curated yet". An analyzer package a consumer adds itself (ANcpLua.Ward, xunit.analyzers,
-  AwesomeAssertions.Analyzers) keeps its authors' states: 5.x shipped a file per injected package, and
-  each line equalled the package's default (checked 2026-12-11), so 6.0 dropped those files.
+  "Not curated yet". The package ships no file for ANcpLua.Ward, which the SDK installs, or for what a
+  consumer adds itself (xunit.analyzers, AwesomeAssertions.Analyzers), so those rules keep their authors'
+  states. The generated `Analyzer.ANcpLua.Ward.editorconfig` has no nuspec line: an edit there reaches no consumer.
 - After raising the pinned jb, refresh the inspection list (the spec's "Keeping the set current" has
   the command) and decide what `RuleSetTests` then names.
 - The banned APIs (RS0030): `src/Config/BannedSymbols.txt` and `BannedSymbols.NewtonsoftJson.txt`, added to
