@@ -32,7 +32,7 @@ public readonly record struct RepositoryRoot
                 }
 
             var parent = directory.Parent;
-            if (parent == directory)
+            if (parent.IsEmpty || parent == directory)
                 throw new DirectoryNotFoundException(
                     "Repository root not found. Searched for: " + string.Join(", ", markerFiles));
             directory = parent;

@@ -234,6 +234,7 @@ jobs:
             local run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" jobs job
             jobs=$(gh api --paginate "$run/jobs" --jq '.jobs[] | select(.conclusion == "success") | .name') || return
             while read -r job; do
+              [ -n "$job" ] || continue
               gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$1" -f state=success -f context="$job" \
                 -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" || return
             done <<< "$jobs"

@@ -17,7 +17,7 @@ public sealed class PackageFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        if (Environment.GetEnvironmentVariable("CI") is not null)
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NUGET_DIRECTORY")))
         {
             await CopyPrebuiltPackagesAsync();
             return;

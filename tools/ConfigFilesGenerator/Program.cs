@@ -92,7 +92,7 @@ async Task GenerateEditorConfigForCompilerAnalyzers()
         else
             sb.AppendLine();
 
-        foreach (var rule in rules.OrderBy(static rule => rule.Id, StringComparer.Ordinal))
+        foreach (var rule in DeduplicateRules(rules))
         {
             var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
             // The shared rule set is curated: a rule this file does not know yet stays off until
@@ -327,6 +327,9 @@ async Task GenerateEditorConfigForAnalyzers()
                     diagnostic.IsEnabledByDefault ? diagnostic.DefaultSeverity : null));
         }
 
+        var configuredRuleIds = GetRuleIdsConfiguredOutside(configurationFilePath);
+        rules.RemoveWhere(rule => configuredRuleIds.Contains(rule.Id));
+
         if (rules.Count > 0)
         {
             var sb = new StringBuilder();
@@ -343,7 +346,7 @@ async Task GenerateEditorConfigForAnalyzers()
             else
                 sb.AppendLine();
 
-            foreach (var rule in rules.OrderBy(static rule => rule.Id, StringComparer.Ordinal))
+            foreach (var rule in DeduplicateRules(rules))
             {
                 var currentRuleConfiguration = currentConfiguration.Rules.FirstOrDefault(r => r.Id == rule.Id);
                 // Curated packages: a new rule stays off until someone decides it. Other packages
@@ -506,7 +509,7 @@ async Task<(string Id, NuGetVersion Version)[]> GetAllReferencedNuGetPackages()
 
         var packageIdentity = new PackageIdentity(package.Id, version);
         await ListAllPackageDependencies(packageIdentity, [repository], NuGetFramework.AnyFramework, cache,
-            NullLogger.Instance, foundPackages, visitedPackages, CancellationToken.None).ConfigureAwait(false);
+            NullLogger.Instance, foundPackages, visitedPackages, centralPackageVersions, CancellationToken.None).ConfigureAwait(false);
     }
 
     // Deduplicate by package ID. A pinned analyzer keeps its pinned version, even if a transitive
@@ -552,6 +555,7 @@ async Task<(string Id, NuGetVersion Version)[]> GetAllReferencedNuGetPackages()
         ILogger logger,
         ISet<SourcePackageDependencyInfo> dependencies,
         ISet<PackageIdentity> visited,
+        IReadOnlyDictionary<string, string> centralPackageVersions,
         CancellationToken cancellationToken)
     {
         // Track visited identities in a typed PackageIdentity set so the
@@ -577,15 +581,24 @@ async Task<(string Id, NuGetVersion Version)[]> GetAllReferencedNuGetPackages()
 
             if (!dependencies.Add(dependencyInfo)) continue;
             foreach (var dependency in dependencyInfo.Dependencies)
+            {
+                if (dependency.VersionRange.MinVersion is null) continue;
+                var depVersion = dependency.VersionRange.MinVersion;
+                if (centralPackageVersions.TryGetValue(dependency.Id, out var pinned) &&
+                    NuGetVersion.TryParse(pinned, out var pinnedVersion) &&
+                    dependency.VersionRange.Satisfies(pinnedVersion))
+                    depVersion = pinnedVersion;
                 await ListAllPackageDependencies(
-                    new PackageIdentity(dependency.Id, dependency.VersionRange.MinVersion),
+                    new PackageIdentity(dependency.Id, depVersion),
                     sourceRepositories,
                     framework,
                     cache,
                     logger,
                     dependencies,
                     visited,
+                    centralPackageVersions,
                     cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 }
@@ -727,6 +740,11 @@ static async Task<Assembly[]> GetAnalyzerReferences(string packageId, NuGetVersi
             var extension = Path.GetExtension(file);
             if (!string.Equals(extension, ".dll", StringComparison.OrdinalIgnoreCase))
                 continue;
+            if (file.EndsWith(".resources.dll", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var normalized = file.Replace('\\', '/');
+            if (normalized.Contains("/vb/", StringComparison.OrdinalIgnoreCase))
+                continue;
 
             try
             {
@@ -800,8 +818,13 @@ static (AnalyzerConfiguration[] Rules, string[] Unknowns) GetConfiguration(FullP
                     }
                 }
 
-                rules.Add(new AnalyzerConfiguration(match.Groups["RuleId"].Value, [.. currentComment.Skip(1)],
-                    diagnosticSeverity));
+                var ruleId = match.Groups["RuleId"].Value;
+                var ruleHeaderPrefix = $"# {ruleId}:";
+                string[] preservedComments = currentComment.Count > 0 &&
+                                             currentComment[0].StartsWith(ruleHeaderPrefix, StringComparison.OrdinalIgnoreCase)
+                    ? [.. currentComment.Skip(1)]
+                    : [.. currentComment];
+                rules.Add(new AnalyzerConfiguration(ruleId, preservedComments, diagnosticSeverity));
             }
             else
             {
@@ -846,13 +869,15 @@ static async Task<DownloadResourceResult> DownloadNuGetPackage(string packageId,
     if (package is null || package.Status is DownloadResourceResultStatus.NotFound)
     {
         using var packageStream = new MemoryStream();
-        await resource.CopyNupkgToStreamAsync(
+        var copied = await resource.CopyNupkgToStreamAsync(
             packageId,
             version,
             packageStream,
             cache,
             logger,
             cancellationToken).ConfigureAwait(false);
+        if (!copied)
+            throw new InvalidOperationException($"Failed to download NuGet package '{packageId}' version '{version}' from '{Source}'.");
 
         packageStream.Seek(0, SeekOrigin.Begin);
 
@@ -869,6 +894,27 @@ static async Task<DownloadResourceResult> DownloadNuGetPackage(string packageId,
 
     return package;
 }
+
+static IEnumerable<AnalyzerRule> DeduplicateRules(IEnumerable<AnalyzerRule> rules) =>
+    rules
+        .GroupBy(static rule => rule.Id, StringComparer.Ordinal)
+        .OrderBy(static group => group.Key, StringComparer.Ordinal)
+        .Select(static group =>
+        {
+            var ordered = group
+                .OrderBy(static r => r.Title, StringComparer.Ordinal)
+                .ThenBy(static r => r.Url ?? "", StringComparer.Ordinal)
+                .ToArray();
+            var first = ordered[0];
+            var titles = ordered.Select(static r => r.Title).Where(static t => !string.IsNullOrEmpty(t))
+                .Distinct(StringComparer.Ordinal).ToArray();
+            var combinedTitle = titles.Length > 0 ? string.Join(" / ", titles) : first.Title;
+            return first with
+            {
+                Title = combinedTitle,
+                Enabled = ordered.Any(static r => r.Enabled)
+            };
+        });
 
 static IEnumerable<Type> GetLoadableTypes(Assembly assembly)
 {
@@ -913,7 +959,7 @@ internal static partial class Patterns
 {
     public static readonly Regex DiagnosticSeverity = MyRegex();
 
-    [GeneratedRegex(@"^dotnet_diagnostic\.(?<RuleId>[a-zA-Z0-9_]+).severity\s*=\s*(?<Severity>[a-z]+)",
-        RegexOptions.Compiled)]
+    [GeneratedRegex(@"^dotnet_diagnostic\.(?<RuleId>[a-zA-Z0-9_]+)\.severity\s*=\s*(?<Severity>[a-z]+)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase)]
     private static partial Regex MyRegex();
 }

@@ -6,7 +6,8 @@
     <NuSpecFile>ANcpLua.NET.Sdk.nuspec</NuSpecFile>
     <Version>0.0.0-local</Version>
     <NuspecProperties>$(NuspecProperties);version=$(Version)</NuspecProperties>
-    <NuspecProperties>$(NuspecProperties);RepositoryBranch=$(GITHUB_REF_NAME);RepositoryUrl=$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY);RepositoryCommit=$(GITHUB_SHA)</NuspecProperties>
+    <NuspecProperties Condition="'$(GITHUB_SERVER_URL)' != '' AND '$(GITHUB_REPOSITORY)' != ''">$(NuspecProperties);RepositoryBranch=$(GITHUB_REF_NAME);RepositoryUrl=$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY);RepositoryCommit=$(GITHUB_SHA)</NuspecProperties>
+    <NuspecProperties Condition="'$(GITHUB_SERVER_URL)' == '' OR '$(GITHUB_REPOSITORY)' == ''">$(NuspecProperties);RepositoryBranch=;RepositoryUrl=https://github.com/ANcpLua/ANcpLua.NET.Sdk;RepositoryCommit=</NuspecProperties>
     <!-- The nuspec copies the banned-API analyzer out of its restored package (Config/Rules.props). -->
     <NuspecProperties>$(NuspecProperties);BannedApiAnalyzersDirectory=$(PkgMicrosoft_CodeAnalysis_BannedApiAnalyzers)</NuspecProperties>
   </PropertyGroup>

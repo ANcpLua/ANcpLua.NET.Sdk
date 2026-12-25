@@ -2,8 +2,8 @@
 
   <!--
     Central Package Management: every PackageReference takes its version from a PackageVersion here.
-    ANcpLua.NET.Sdk adds no package to a project; the analyzers and test packages below are this
-    solution's own choice.
+    ANcpLua.NET.Sdk adds only ANcpLua.Ward (<Ward>off</Ward> disables it); the analyzers and test
+    packages below are this solution's own choice.
   -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>

@@ -42,10 +42,10 @@ P:System.StringComparer.InvariantCulture;Do you mean Ordinal?
 P:System.StringComparer.InvariantCultureIgnoreCase;Do you mean OrdinalIgnoreCase?
 
 // Enum parsing whose case sensitivity the call does not say.
-M:System.Enum.TryParse(System.Type,System.String,System.Object@);Use an overload with a ignoreCase argument
-M:System.Enum.TryParse(System.Type,System.ReadOnlySpan{System.Char},System.Object@);Use an overload with a ignoreCase argument
-M:System.Enum.TryParse``1(System.String,``0@);Use an overload with a ignoreCase argument
-M:System.Enum.TryParse``1(System.ReadOnlySpan{System.Char},``0@);Use an overload with a ignoreCase argument
+M:System.Enum.TryParse(System.Type,System.String,System.Object@);Use an overload with an ignoreCase argument
+M:System.Enum.TryParse(System.Type,System.ReadOnlySpan{System.Char},System.Object@);Use an overload with an ignoreCase argument
+M:System.Enum.TryParse``1(System.String,``0@);Use an overload with an ignoreCase argument
+M:System.Enum.TryParse``1(System.ReadOnlySpan{System.Char},``0@);Use an overload with an ignoreCase argument
 
 // A culture the user's overrides can change; GetCultureInfo returns the cached, read-only one.
 M:System.Globalization.CultureInfo.#ctor(System.String);Use CultureInfo.GetCultureInfo

@@ -15,7 +15,7 @@ Write-Host "Building version: $Version" -ForegroundColor Cyan
 Get-ChildItem artifacts/*.nupkg -ErrorAction SilentlyContinue | Remove-Item -Force
 Write-Host "Cleaned old .nupkg files"
 
-dotnet pack src/ANcpLua.NET.Sdk.csproj -c Release -o artifacts "-p:Version=$Version"
+dotnet pack src/ANcpLua.NET.Sdk.csproj -c Release -o artifacts "-p:Version=$Version" @RemainingArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-dotnet pack src/ANcpLua.NET.Sdk.Templates.csproj -c Release -o artifacts "-p:Version=$Version"
+dotnet pack src/ANcpLua.NET.Sdk.Templates.csproj -c Release -o artifacts "-p:Version=$Version" @RemainingArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

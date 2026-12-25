@@ -45,7 +45,6 @@ dotnet_naming_rule.constant_variables_should_be_pascal_case.symbols  = constant_
 dotnet_naming_rule.constant_variables_should_be_pascal_case.style    = pascal_case_style
 dotnet_naming_symbols.constant_variables.applicable_kinds   = local
 dotnet_naming_symbols.constant_variables.required_modifiers = const
-dotnet_naming_style.pascal_case_style.capitalization = pascal_case
 
 # Locals and parameters are camelCase
 dotnet_naming_rule.locals_should_be_camel_case.severity = silent
@@ -61,7 +60,6 @@ dotnet_naming_rule.local_functions_should_be_pascal_case.symbols = local_functio
 dotnet_naming_rule.local_functions_should_be_pascal_case.style = non_private_static_field_style
 
 dotnet_naming_symbols.local_functions.applicable_kinds = local_function
-dotnet_naming_style.local_function_style.capitalization = pascal_case
 
 # Type Parameters
 dotnet_naming_style.type_parameter_style.capitalization = pascal_case
@@ -90,5 +88,3 @@ dotnet_naming_rule.members_should_be_pascal_case.symbols = all_members
 dotnet_naming_rule.members_should_be_pascal_case.style = non_private_static_field_style
 
 dotnet_naming_symbols.all_members.applicable_kinds = *
-
-dotnet_naming_style.pascal_case_style.capitalization = pascal_case

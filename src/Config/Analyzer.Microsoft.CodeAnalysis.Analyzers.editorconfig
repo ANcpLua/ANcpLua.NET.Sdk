@@ -3,8 +3,6 @@
 is_global = true
 global_level = 10
 
-# Microsoft.CodeAnalysis.Analyzers - no configurable rules
-
 # RS1001: Missing diagnostic analyzer attribute
 # Enabled: True, Severity: warning
 dotnet_diagnostic.RS1001.severity = warning

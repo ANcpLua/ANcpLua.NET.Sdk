@@ -89,8 +89,8 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
                     continue;
 
                 var key = match.Groups["key"].Value;
-                if (owners.TryGetValue(key, out var owner) && owner != file)
-                    twice.Add($"{key}: {owner} and {file}");
+                if (owners.TryGetValue(key, out var owner))
+                    twice.Add(owner == file ? $"{key}: duplicated in {file}" : $"{key}: {owner} and {file}");
                 else
                     owners[key] = file;
             }

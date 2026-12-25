@@ -3,8 +3,6 @@
 is_global = true
 global_level = 11
 
-dotnet_diagnostic.CA2217.api_surface = all
-
 # CA1000: Do not declare static members on generic types
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1000
 # Enabled: True, Severity: silent
@@ -1199,23 +1197,11 @@ dotnet_diagnostic.CA2216.severity = none
 # Off: API-design convention for published libraries; the code it reports has no defect.
 dotnet_diagnostic.CA2217.severity = none
 
-# CA2218: Override GetHashCode on overriding Equals
-# Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2218
-# Enabled: True, Severity: suggestion
-# Off: Owned by the compiler (CS0659).
-dotnet_diagnostic.CA2218.severity = none
-
 # CA2219: Do not raise exceptions in finally clauses
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2219
 # Enabled: True, Severity: suggestion
 # Fix: remove the throw from the finally block.
 dotnet_diagnostic.CA2219.severity = warning
-
-# CA2224: Override Equals on overloading operator equals
-# Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2224
-# Enabled: True, Severity: suggestion
-# Off: Owned by the compiler (CS0660, CS0661).
-dotnet_diagnostic.CA2224.severity = none
 
 # CA2225: Operator overloads have named alternates
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2225

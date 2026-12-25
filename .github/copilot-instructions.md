@@ -11,9 +11,9 @@ its root `Directory.Build.props`. This file scopes to PR review only.
   `'$(MSBuildProjectExtension)' == '.csproj'`. The Sdk element reaches every project under
   `Directory.Build.props`, a JavaScript `.esproj` included, and a C# setting broke such a restore (NU1012).
 - A default without `Condition="'$(Property)' == ''"`: a project that sets the property keeps its value.
-- A `PackageReference`, `GlobalPackageReference` or version property added to the shipped files. 6.0
-  injects no package and defines no version; a consumer declares packages in its own
-  `Directory.Packages.props`.
+- A `PackageReference`, `GlobalPackageReference` or version property added to the shipped files beyond
+  `ANcpLua.Ward` (the single analyzer package 6.1+ installs, turned off with `<Ward>off</Ward>`). A
+  consumer declares all other packages in its own `Directory.Packages.props`.
 - A setting that holds for one project type or one repository (`TargetFramework`, global usings,
   `AllowUnsafeBlocks`, `RollForward`, test frameworks, packaging metadata, containers) added to the SDK.
   The language conventions 6.0 sets for every consumer (`LangVersion`, `Nullable`, `ImplicitUsings`,

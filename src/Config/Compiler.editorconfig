@@ -56,13 +56,7 @@ dotnet_diagnostic.IDE0043.severity = none
 # Off: Style preference; cleanup applies it, nobody needs a warning for it.
 dotnet_diagnostic.IDE0048.severity = none
 
-# IDE0053: Use expression body for lambda expression
-# Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0053
-# Enabled: True, Severity: silent
-# Off: Style preference; cleanup applies it, nobody needs a warning for it.
-dotnet_diagnostic.IDE0053.severity = none
-
-# IDE0053: Use block body for lambda expression
+# IDE0053: Use block body for lambda expression / Use expression body for lambda expression
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0053
 # Enabled: True, Severity: silent
 # Off: Style preference; cleanup applies it, nobody needs a warning for it.
@@ -110,13 +104,7 @@ dotnet_diagnostic.IDE0070.severity = none
 # Off: Style preference; cleanup applies it, nobody needs a warning for it.
 dotnet_diagnostic.IDE0071.severity = none
 
-# IDE0073: The file header does not match the required text
-# Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0073
-# Enabled: True, Severity: silent
-# Off: Style preference; cleanup applies it, nobody needs a warning for it.
-dotnet_diagnostic.IDE0073.severity = none
-
-# IDE0073: The file header is missing or not located at the top of the file
+# IDE0073: The file header does not match the required text / The file header is missing or not located at the top of the file
 # Help link: https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0073
 # Enabled: True, Severity: silent
 # Off: Style preference; cleanup applies it, nobody needs a warning for it.

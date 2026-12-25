@@ -5,7 +5,7 @@
     those conditions would silently bypass CI warning enforcement on Debug
     builds (e.g. `dotnet test` without `-c Release`).
   -->
-  <PropertyGroup Condition="'$(CI)' == 'true'">
+  <PropertyGroup Condition="'$(CI)' == 'true' OR '$(CI)' == '1' OR '$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild Condition="'$(ContinuousIntegrationBuild)' == ''">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
@@ -20,11 +20,8 @@
     <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == '' AND ('$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release')">true</TreatWarningsAsErrors>
   </PropertyGroup>
 
-  <!--
-    Centralize build output to artifacts/ for most projects.
-    Exception: eng/ projects need local bin/obj for NuGet pack paths.
-  -->
-  <PropertyGroup Condition="!$(MSBuildProjectDirectory.Contains('eng'))">
+  <!-- Centralize build output to artifacts/. -->
+  <PropertyGroup>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts/</ArtifactsPath>
     <BaseOutputPath>$(ArtifactsPath)bin/$(MSBuildProjectName)/</BaseOutputPath>
     <BaseIntermediateOutputPath>$(ArtifactsPath)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>

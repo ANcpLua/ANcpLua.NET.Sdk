@@ -19,12 +19,11 @@
     <NuSpecFile>ANcpLua.NET.Sdk.Templates.nuspec</NuSpecFile>
     <Version>0.0.0-local</Version>
     <NuspecProperties>$(NuspecProperties);version=$(Version)</NuspecProperties>
-    <NuspecProperties>$(NuspecProperties);RepositoryBranch=$(GITHUB_REF_NAME);RepositoryUrl=$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY);RepositoryCommit=$(GITHUB_SHA)</NuspecProperties>
+    <NuspecProperties Condition="'$(GITHUB_SERVER_URL)' != '' AND '$(GITHUB_REPOSITORY)' != ''">$(NuspecProperties);RepositoryBranch=$(GITHUB_REF_NAME);RepositoryUrl=$(GITHUB_SERVER_URL)/$(GITHUB_REPOSITORY);RepositoryCommit=$(GITHUB_SHA)</NuspecProperties>
+    <NuspecProperties Condition="'$(GITHUB_SERVER_URL)' == '' OR '$(GITHUB_REPOSITORY)' == ''">$(NuspecProperties);RepositoryBranch=;RepositoryUrl=https://github.com/ANcpLua/ANcpLua.NET.Sdk;RepositoryCommit=</NuspecProperties>
     <EnableDefaultItems>false</EnableDefaultItems>
     <IsPackable>true</IsPackable>
     <IsTestProject>false</IsTestProject>
-    <_StagedTemplatesPath>$(BaseIntermediateOutputPath)staged-templates\</_StagedTemplatesPath>
-    <NuspecBasePath>$(_StagedTemplatesPath)</NuspecBasePath>
   </PropertyGroup>
 
   <UsingTask TaskName="StampTemplateTokens"
@@ -143,6 +142,8 @@
   <Target Name="_StampTemplateVersions" BeforeTargets="GenerateNuspec;_GetPackageFiles">
     <PropertyGroup>
       <_TemplatesSource>$(MSBuildThisFileDirectory)..\templates</_TemplatesSource>
+      <_StagedTemplatesPath>$(IntermediateOutputPath)staged-templates\</_StagedTemplatesPath>
+      <NuspecBasePath>$(_StagedTemplatesPath)</NuspecBasePath>
     </PropertyGroup>
     <Error Condition="!Exists('$(_TemplatesSource)')"
            Text="templates/ source directory not found at '$(_TemplatesSource)'."/>
