@@ -17,7 +17,7 @@ variables. The "code" is mostly `.props`/`.editorconfig`.
 ## Framework conventions
 
 Branch protection, auto-merge, release flow, and the cross-repo bootstrap rules for
-the ANcpLua framework repos (ANcpLua.Roslyn.Utilities and this SDK; ANcpLua.Analyzers is archived on GitHub since 2026-12-15, Ward replaced it) are
+the ANcpLua framework repo (this SDK; ANcpLua.Analyzers is archived on GitHub since 2026-12-15, Ward replaced it; ANcpLua.Roslyn.Utilities is archived on GitHub since 2026-12-27) are
 documented once at
 [ANcpLua/renovate-config](https://github.com/ANcpLua/renovate-config#ancplua-framework-conventions--renovate-config).
 This file documents conventions specific to *this* repo only.
@@ -33,7 +33,7 @@ This file documents conventions specific to *this* repo only.
 package mode ended too: `build/` and `buildTransitive/ANcpLua.NET.Sdk.props`
 (`src/Build/Package/ANcpLua.NET.Sdk.props`) now fail the build with ANCPSDK004, because a reference
 would otherwise build without the rule set and without a word, and Renovate merges ANcpLua.* majors on
-green CI (ANcpLua.Roslyn.Utilities pins the SDK under a Renovate comment). A reference with
+green CI. A reference with
 `ExcludeAssets="build;buildTransitive"` skips those files and built clean until 6.1.x, so the package also
 carries `contentFiles/cs/any/ANcpLua.NET.Sdk.NoPackage.cs`, whose `#error` (CS1029) names ANCPSDK004. Only a reference that also excludes `contentFiles` gets past both, and NuGet then
 adds nothing of the package to the project: there is nothing left for the package to run, so that case
@@ -205,10 +205,6 @@ the literal version on both items, and a Ward release then reaches each reposito
 `<Ward>off</Ward>` keeps the package and runs no rule. Ward's own analyzer project is left out, because it packs
 `ANcpLua.Ward` (NU1108). Ward depends on no first-party package and publishes on a tag, so a Ward release and
 an SDK release cannot set each other off.
-
-The SDK does **not** pin or inject `ANcpLua.Roslyn.Utilities`: consumers reference it like any other NuGet
-package (`…Roslyn.Utilities.Sources` for `netstandard2.0` generators, `…Roslyn.Utilities` for `net10.0+`
-runtime), and its releases and the SDK's ask nothing of each other.
 
 ## Versions
 

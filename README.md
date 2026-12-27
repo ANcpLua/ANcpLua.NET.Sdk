@@ -241,7 +241,6 @@ settings listed in step 4. The checks for PolySharp, FluentAssertions,
 
 - [Ward](https://github.com/ANcpLua/Ward) — `ANcpLua.Ward`, rules for mistakes coding agents make, and the
   `ward` command that gives each rule's fix; the SDK installs the package
-- [ANcpLua.Roslyn.Utilities](https://github.com/ANcpLua/ANcpLua.Roslyn.Utilities) — source generator utilities
 
 ---
 
