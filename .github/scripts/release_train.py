@@ -11,6 +11,7 @@ statuses read permissions.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import gzip
 import json
@@ -25,7 +26,7 @@ from typing import Any
 MANUAL_JOB_UNCHECKED = "- [ ] <!-- manual job -->"
 MANUAL_JOB_CHECKED = "- [x] <!-- manual job -->"
 RENOVATE_BRANCHES = ("renovate/ancplua-sdk", "renovate/major-ancplua-sdk")
-TOOL_PACKAGES = {"reftrace", "ancplua.ward.cli"}
+SDK_PACKAGE = "ANcpLua.NET.Sdk"
 FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure"}
 SUCCESS_CONCLUSIONS = {"success", "neutral", "skipped"}
 
@@ -189,9 +190,9 @@ def wait_for_nuget(specs: list[tuple[str, str]], timeout_s: int, poll_s: int = 1
         still_pending: list[tuple[str, str]] = []
         for pkg, ver in pending:
             flat_ok = nuget_flat_contains(pkg, ver)
-            reg_ok = True
-            if flat_ok and pkg.lower() in TOOL_PACKAGES:
-                reg_ok = nuget_registration_contains(pkg, ver)
+            # Renovate and `dotnet tool` read the registration index, which can lag the flat container by minutes.
+            # Poked on the flat container alone, Renovate finds no update (SDK 7.0.2, 2026-12-27).
+            reg_ok = flat_ok and nuget_registration_contains(pkg, ver)
             if flat_ok and reg_ok:
                 print(f"NuGet ready: {pkg} {ver}")
             else:
@@ -282,6 +283,24 @@ def is_checkbox_unchecked(gh: GitHubClient, repo: str, issue_number: int) -> boo
     if status != 200 or not isinstance(issue, dict):
         return False
     return MANUAL_JOB_UNCHECKED in str(issue.get("body") or "")
+
+
+def expected_sdk_version(packages: str) -> str | None:
+    if not packages:
+        return None
+    return next((ver for pkg, ver in parse_package_specs(packages) if pkg.lower() == SDK_PACKAGE.lower()), None)
+
+
+def pinned_sdk_version(gh: GitHubClient, repo: str) -> str | None:
+    """The ANcpLua.NET.Sdk version in the default branch's global.json; None when it pins none or can't be read."""
+    status, data = gh.request(f"repos/{repo}/contents/global.json")
+    if status != 200 or not isinstance(data, dict):
+        return None
+    try:
+        sdks = json.loads(base64.b64decode(data.get("content") or "")).get("msbuild-sdks") or {}
+    except (ValueError, AttributeError):
+        return None
+    return next((str(v) for k, v in sdks.items() if k.lower() == SDK_PACKAGE.lower()), None)
 
 
 def inspect_renovate_pr(gh: GitHubClient, repo: str, since_ts: float) -> dict[str, Any]:
@@ -421,6 +440,7 @@ def format_scorecard(title: str, rows: list[dict[str, Any]]) -> str:
         "green-open": "🟢 Green (awaiting merge)",
         "pending": "⏳ Pending",
         "failed": "❌ CI Failed",
+        "stale": "❌ Stale",
         "error": "⚠️ Error",
         "poked": "🔔 Poked",
         "already-queued": "🔔 Already queued",
@@ -443,6 +463,7 @@ def observe_repos(
     timeout_minutes: int,
     poll_s: int = 20,
     uncheck_grace_s: int = 35,
+    expected_sdk: str | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     results: dict[str, dict[str, Any]] = {}
     unchecked_at: dict[str, float] = {}
@@ -459,7 +480,7 @@ def observe_repos(
             if entry["status"] == "pending":
                 entry["status"] = "poked"
         final_rows = [results[r["repo"]] for r in poked_rows]
-        has_failure = any(r["status"] in ("failed", "error") for r in final_rows)
+        has_failure = any(r["status"] in ("failed", "error", "stale") for r in final_rows)
         return final_rows, not has_failure
 
     deadline = time.monotonic() + timeout_minutes * 60
@@ -475,6 +496,18 @@ def observe_repos(
             pr_info = inspect_renovate_pr(gh, repo, since_ts)
             p_state = pr_info["state"]
             if p_state == "merged":
+                # The merged PR may carry only a tool bump (dotcov 139, 2026-12-27): the pin decides.
+                pinned = pinned_sdk_version(gh, repo) if expected_sdk else None
+                if pinned and pinned != expected_sdk:
+                    results[repo] = {
+                        "repo": repo,
+                        "status": "stale",
+                        "prNumber": pr_info["prNumber"],
+                        "prUrl": pr_info["prUrl"],
+                        "detail": f"{pr_info['detail']}, but global.json still pins {pinned}, not {expected_sdk}",
+                    }
+                    all_done = False
+                    continue
                 results[repo] = {
                     "repo": repo,
                     "status": "merged",
@@ -511,6 +544,17 @@ def observe_repos(
             if issue_num is not None and is_checkbox_unchecked(gh, repo, issue_num):
                 first_seen = unchecked_at.setdefault(repo, now)
                 if now - first_seen >= uncheck_grace_s:
+                    pinned = pinned_sdk_version(gh, repo) if expected_sdk else None
+                    if pinned and pinned != expected_sdk:
+                        results[repo] = {
+                            "repo": repo,
+                            "status": "stale",
+                            "detail": f"Renovate ran (#{issue_num} unchecked) without a PR; "
+                            f"global.json still pins {pinned}, not {expected_sdk}",
+                            "issueNumber": issue_num,
+                        }
+                        all_done = False
+                        continue
                     results[repo] = {
                         "repo": repo,
                         "status": "up-to-date",
@@ -530,7 +574,7 @@ def observe_repos(
         time.sleep(poll_s)
 
     final_rows = [results[r["repo"]] for r in poked_rows]
-    has_failure = any(r["status"] in ("failed", "error") for r in final_rows)
+    has_failure = any(r["status"] in ("failed", "error", "stale") for r in final_rows)
     return final_rows, not has_failure
 
 
@@ -648,6 +692,7 @@ def cmd_doorbell(args: argparse.Namespace) -> int:
         poked,
         since_ts=since_ts,
         timeout_minutes=args.observe_minutes if args.observe else 0,
+        expected_sdk=expected_sdk_version(args.packages),
     )
     heading = f"Release Train Doorbell ({args.packages})" if args.packages else "Release Train Doorbell"
     append_summary(format_scorecard(heading, rows))
@@ -702,6 +747,7 @@ def cmd_train(args: argparse.Namespace) -> int:
         return 1 if any(r["status"] in ("failed", "error") for r in rows) else 0
 
     stage2_since = time.time()
+    expected_sdk = expected_sdk_version(args.packages)
     if args.mode in ("full", "sdk-only"):
         since_ts = time.time()
         sdk_poke = poke_repo(gh, sdk_repo)
@@ -728,6 +774,7 @@ def cmd_train(args: argparse.Namespace) -> int:
                     append_summary(f"❌ Timed out waiting for `ANcpLua.NET.Sdk {pub_ver}` on NuGet.")
                     return 1
                 write_github_output({"sdk_version": pub_ver})
+                expected_sdk = pub_ver
 
         if args.mode == "sdk-only":
             return 0
@@ -744,6 +791,7 @@ def cmd_train(args: argparse.Namespace) -> int:
         poked,
         since_ts=stage2_since,
         timeout_minutes=args.observe_minutes,
+        expected_sdk=expected_sdk,
     )
     heading = f"Stage 2 — Consumers ({args.packages})" if args.packages else "Stage 2 — Consumers"
     append_summary(format_scorecard(heading, rows))

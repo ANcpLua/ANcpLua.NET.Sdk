@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Unit tests for .github/scripts/release_train.py."""
 
+import base64
+import json
 import os
 import unittest
 from unittest import mock
@@ -120,6 +122,42 @@ class ReleaseTrainTests(unittest.TestCase):
         )
         self.assertFalse(ok)
         self.assertEqual(rows[0]["status"], "error")
+
+    def test_wait_for_nuget_needs_the_registration_index_for_every_package(self) -> None:
+        with (
+            mock.patch.object(rt, "nuget_flat_contains", return_value=True),
+            mock.patch.object(rt, "nuget_registration_contains", return_value=False),
+        ):
+            self.assertFalse(rt.wait_for_nuget([("ANcpLua.NET.Sdk", "7.0.2")], timeout_s=0))
+
+    def observe_without_pr(self, pinned: str) -> tuple[list[dict], bool]:
+        content = base64.b64encode(json.dumps({"msbuild-sdks": {"ANcpLua.NET.Sdk": pinned}}).encode()).decode()
+        gh = FakeGitHub(
+            {
+                ("GET", "repos/ANcpLua/Ward/contents/global.json"): (200, {"content": content}),
+                ("GET", "repos/ANcpLua/Ward/issues/3"): (200, {"body": rt.MANUAL_JOB_UNCHECKED}),
+            }
+        )
+        with mock.patch.object(rt, "inspect_renovate_pr", return_value={"state": "none"}):
+            return rt.observe_repos(
+                gh,
+                [{"repo": "ANcpLua/Ward", "poke": "poked", "detail": "", "issueNumber": 3}],
+                since_ts=0,
+                timeout_minutes=0.001,
+                poll_s=0,
+                uncheck_grace_s=0,
+                expected_sdk="7.0.2",
+            )
+
+    def test_observe_repos_reports_an_old_pin_as_stale(self) -> None:
+        rows, ok = self.observe_without_pr("7.0.0")
+        self.assertFalse(ok)
+        self.assertEqual(rows[0]["status"], "stale")
+
+    def test_observe_repos_reports_the_expected_pin_as_up_to_date(self) -> None:
+        rows, ok = self.observe_without_pr("7.0.2")
+        self.assertTrue(ok)
+        self.assertEqual(rows[0]["status"], "up-to-date")
 
     def test_wait_for_sdk_publish_finishes_when_publish_job_succeeds(self) -> None:
         gh = FakeGitHub(
