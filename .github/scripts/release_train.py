@@ -27,6 +27,8 @@ MANUAL_JOB_UNCHECKED = "- [ ] <!-- manual job -->"
 MANUAL_JOB_CHECKED = "- [x] <!-- manual job -->"
 RENOVATE_BRANCHES = ("renovate/ancplua-sdk", "renovate/major-ancplua-sdk")
 SDK_PACKAGE = "ANcpLua.NET.Sdk"
+# Validation and indexing took 9 minutes for SDK 7.0.2 and more than 13 for Ward 1.0.3 (2026-12-27).
+NUGET_TIMEOUT_S = 2700
 FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure"}
 SUCCESS_CONCLUSIONS = {"success", "neutral", "skipped"}
 
@@ -810,7 +812,7 @@ def main(argv: list[str] | None = None) -> int:
     p_db.add_argument("--include-sdk-consumers", action="store_true")
     p_db.add_argument("--observe", action="store_true")
     p_db.add_argument("--observe-minutes", type=int, default=12)
-    p_db.add_argument("--nuget-timeout", type=int, default=600)
+    p_db.add_argument("--nuget-timeout", type=int, default=NUGET_TIMEOUT_S)
     p_db.set_defaults(func=cmd_doorbell)
 
     p_tr = sub.add_parser("train", help="Run full, sdk-only, consumers-only, or observe-only release train")
@@ -820,7 +822,7 @@ def main(argv: list[str] | None = None) -> int:
     p_tr.add_argument("--respect-auto-cascade", action="store_true")
     p_tr.add_argument("--targets", default="", help="Optional comma-separated consumer override")
     p_tr.add_argument("--observe-minutes", type=int, default=12)
-    p_tr.add_argument("--nuget-timeout", type=int, default=600)
+    p_tr.add_argument("--nuget-timeout", type=int, default=NUGET_TIMEOUT_S)
     p_tr.set_defaults(func=cmd_train)
 
     parsed = parser.parse_args(argv)

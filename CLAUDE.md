@@ -272,10 +272,14 @@ stays because nuget.org's trusted publishing policy names it.
   some minutes after the push (ANcpLua.NET.Sdk 5.1.1 was not listed ten minutes after, 2026-12-10). A
   cancelled run on `main` is one that a newer push replaced, not a failure.
 - After a publish, `release-train.yml` ticks Renovate's box on the dashboards of the repositories in the variable
-  `TRAIN_CONSUMERS` and writes a scorecard into its run summary (`doorbell.yml` does the same after a Ward or RefTrace
-  release). Since 2026-12-27 it waits for NuGet's registration index, which Renovate reads, and compares the pin in each
-  `global.json`: that day it had rung on the flat container alone, Renovate found nothing in Ward, RefTrace and ErrorOrX, and
-  the scorecard called their 7.0.0 up to date. `❌ Stale` means that Renovate ran and the pin stayed old; ring again with
+  `TRAIN_CONSUMERS` and writes a scorecard into its run summary. A Ward or RefTrace release calls `doorbell.yml`, which
+  rings the repositories its caller names. Both skip that while the variable `AUTO_CASCADE` is `false`, and a publish starts
+  no second train while one runs. Since 2026-12-27 both wait for NuGet's registration index, which Renovate reads: that day
+  the train had rung on the flat container alone, Renovate found nothing in Ward, RefTrace and ErrorOrX, and the scorecard
+  called their 7.0.0 up to date. Given `ANcpLua.NET.Sdk@<version>`, the train also compares the pin in each `global.json`:
+  `❌ Stale` means that Renovate ran, or merged a pull request, and the pin is another version. A `global.json` it can't
+  read is not compared. NuGet needs its time (more than 13 minutes for Ward 1.0.3 that day), so they wait up to 45 minutes.
+  Ring again, `AUTO_CASCADE` or not, with
   `gh workflow run release-train.yml -f mode=consumers-only -f packages=ANcpLua.NET.Sdk@<version>`.
 - The run fails with the fix in its message when `VERSION` is below the highest release or when the
   version's tag belongs to another commit.
