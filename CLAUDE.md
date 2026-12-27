@@ -278,7 +278,7 @@ stays because nuget.org's trusted publishing policy names it.
   the train had rung on the flat container alone, Renovate found nothing in Ward, RefTrace and ErrorOrX, and the scorecard
   called their 7.0.0 up to date. Given `ANcpLua.NET.Sdk@<version>`, the train also compares the pin in each `global.json`:
   `❌ Stale` means that Renovate ran, or merged a pull request, and the pin is another version. A `global.json` it can't
-  read is not compared. NuGet needs its time (more than 13 minutes for Ward 1.0.3 that day), so they wait up to 45 minutes.
+  read is not compared. NuGet needs its time (46 minutes for Ward 1.0.3 that day), so they wait up to 90.
   Ring again, `AUTO_CASCADE` or not, with
   `gh workflow run release-train.yml -f mode=consumers-only -f packages=ANcpLua.NET.Sdk@<version>`.
 - The run fails with the fix in its message when `VERSION` is below the highest release or when the

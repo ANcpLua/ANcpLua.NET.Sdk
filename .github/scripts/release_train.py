@@ -27,8 +27,8 @@ MANUAL_JOB_UNCHECKED = "- [ ] <!-- manual job -->"
 MANUAL_JOB_CHECKED = "- [x] <!-- manual job -->"
 RENOVATE_BRANCHES = ("renovate/ancplua-sdk", "renovate/major-ancplua-sdk")
 SDK_PACKAGE = "ANcpLua.NET.Sdk"
-# Validation and indexing took 9 minutes for SDK 7.0.2 and more than 13 for Ward 1.0.3 (2026-12-27).
-NUGET_TIMEOUT_S = 2700
+# Validation and indexing took 9 minutes for SDK 7.0.2, 46 for Ward 1.0.3 and 34 for SDK 7.0.5 (2026-12-27).
+NUGET_TIMEOUT_S = 5400
 FAILED_CONCLUSIONS = {"failure", "timed_out", "action_required", "startup_failure"}
 SUCCESS_CONCLUSIONS = {"success", "neutral", "skipped"}
 
