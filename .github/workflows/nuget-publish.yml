@@ -136,6 +136,8 @@ jobs:
     needs: [pack, test, warnings]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.decide.outputs.publish }}
     permissions:
       actions: read
       contents: write
@@ -267,3 +269,29 @@ jobs:
         run: |
           gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target "$TARGET" --generate-notes --title "v$VERSION"
           echo "::notice::Published $VERSION from $TARGET."
+
+  cascade:
+    needs: [pack, publish]
+    if: github.ref == 'refs/heads/main' && needs.publish.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.pack.outputs.version }}
+    steps:
+      - name: Dispatch release-train for consumers
+        run: |
+          # Avoid double-queueing when a manual release-train run is already driving the cascade.
+          active=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release-train.yml/runs?status=in_progress&per_page=1" --jq '.total_count // 0')
+          if [ "$active" -gt 0 ]; then
+            echo "::notice::release-train.yml is already in progress; it will drive consumer updates."
+            exit 0
+          fi
+          gh workflow run release-train.yml \
+            --repo "$GITHUB_REPOSITORY" \
+            --ref main \
+            -f mode=consumers-only \
+            -f "packages=ANcpLua.NET.Sdk@$VERSION" \
+            -f respect_auto_cascade=true

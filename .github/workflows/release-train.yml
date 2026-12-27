@@ -1,0 +1,69 @@
+name: release-train
+
+# Manual & auto-dispatched Control Tower for Ward/RefTrace -> ANcpLua.NET.Sdk -> consumer cascades.
+# Flip repo variable AUTO_CASCADE=false mid-sprint to hold automatic doorbells, then trigger
+# this workflow once (mode: full) to bundle everything into one SDK release and one grouped PR
+# per consumer, with a live read-only scorecard in GITHUB_STEP_SUMMARY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "full (SDK then consumers), sdk-only, consumers-only, or observe-only"
+        type: choice
+        default: full
+        options: [full, sdk-only, consumers-only, observe-only]
+      packages:
+        description: "Optional Package@Version list to wait for on NuGet before poking"
+        required: false
+        type: string
+        default: ""
+      respect_auto_cascade:
+        description: "Honor vars.AUTO_CASCADE=false (set true by automatic SDK publish dispatch)"
+        required: false
+        type: boolean
+        default: false
+      targets:
+        description: "Optional comma-separated consumer override (defaults to vars.TRAIN_CONSUMERS)"
+        required: false
+        type: string
+        default: ""
+      observe_minutes:
+        description: "Max minutes to observe each stage (0 = poke without waiting)"
+        required: false
+        type: string
+        default: "12"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    name: Release train (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Run release train
+        env:
+          RELEASE_TRAIN_TOKEN: ${{ secrets.RELEASE_TRAIN_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          PACKAGES: ${{ inputs.packages }}
+          RESPECT_AUTO_CASCADE: ${{ inputs.respect_auto_cascade }}
+          TARGETS: ${{ inputs.targets }}
+          OBSERVE_MINUTES: ${{ inputs.observe_minutes }}
+        run: |
+          set -- python3 -B .github/scripts/release_train.py train \
+            --mode "$MODE" \
+            --packages "$PACKAGES" \
+            --targets "$TARGETS" \
+            --observe-minutes "$OBSERVE_MINUTES"
+          if [ "$RESPECT_AUTO_CASCADE" = "true" ]; then set -- "$@" --respect-auto-cascade; fi
+          "$@"

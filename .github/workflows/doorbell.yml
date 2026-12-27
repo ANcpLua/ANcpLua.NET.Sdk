@@ -1,0 +1,79 @@
+name: doorbell
+
+# Reusable Renovate doorbell called by Ward, RefTrace, and ANcpLua.NET.Sdk after publishing a
+# package to nuget.org. Waits until NuGet indexes the new version, respects ANcpLua.NET.Sdk's
+# AUTO_CASCADE repo variable (so a mid-sprint hold coalesces Ward + RefTrace into one SDK release),
+# ticks Mend Renovate's Dependency Dashboard checkbox on target repos, and optionally writes a
+# read-only CI/PR scorecard to GITHUB_STEP_SUMMARY.
+
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: "Comma-separated Package@Version specs to wait for on NuGet"
+        required: false
+        type: string
+        default: ""
+      targets:
+        description: "Comma-separated owner/repo targets to poke"
+        required: false
+        type: string
+        default: ""
+      include_sdk_consumers:
+        description: "Also append ANcpLua.NET.Sdk's TRAIN_CONSUMERS variable to targets"
+        required: false
+        type: boolean
+        default: false
+      respect_auto_cascade:
+        description: "Skip poking when ANcpLua.NET.Sdk AUTO_CASCADE variable is false"
+        required: false
+        type: boolean
+        default: true
+      observe:
+        description: "Poll target Renovate PRs and write a read-only scorecard to GITHUB_STEP_SUMMARY"
+        required: false
+        type: boolean
+        default: true
+      observe_minutes:
+        description: "Max minutes to observe target Renovate PRs (0 = fire and forget)"
+        required: false
+        type: number
+        default: 12
+    secrets:
+      RELEASE_TRAIN_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ring:
+    name: Renovate doorbell
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ANcpLua/ANcpLua.NET.Sdk
+          ref: main
+          sparse-checkout: .github/scripts
+          path: .release-train-tools
+          persist-credentials: false
+      - name: Wait for NuGet, ring Renovate, and observe
+        env:
+          RELEASE_TRAIN_TOKEN: ${{ secrets.RELEASE_TRAIN_TOKEN }}
+          PACKAGES: ${{ inputs.packages }}
+          TARGETS: ${{ inputs.targets }}
+          INCLUDE_CONSUMERS: ${{ inputs.include_sdk_consumers }}
+          RESPECT_AUTO_CASCADE: ${{ inputs.respect_auto_cascade }}
+          OBSERVE: ${{ inputs.observe }}
+          OBSERVE_MINUTES: ${{ inputs.observe_minutes }}
+        run: |
+          set -- python3 -B .release-train-tools/.github/scripts/release_train.py doorbell \
+            --packages "$PACKAGES" \
+            --targets "$TARGETS" \
+            --observe-minutes "$OBSERVE_MINUTES"
+          if [ "$INCLUDE_CONSUMERS" = "true" ]; then set -- "$@" --include-sdk-consumers; fi
+          if [ "$RESPECT_AUTO_CASCADE" = "true" ]; then set -- "$@" --respect-auto-cascade; fi
+          if [ "$OBSERVE" = "true" ]; then set -- "$@" --observe; fi
+          "$@"
