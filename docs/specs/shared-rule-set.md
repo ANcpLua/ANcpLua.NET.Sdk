@@ -36,16 +36,17 @@ Terms used below:
   spec only decides what each engine reports.
 - Fixing a repository's findings and switching its gate on (PRD R11): one repository at a time,
   after this set.
-- Whether a warning fails a build. `TreatWarningsAsErrors` stays where it is: in each repository's
-  gate, and in this SDK for CI and Release builds.
+- Whether a warning fails a build. `TreatWarningsAsErrors` and `MSBuildTreatWarningsAsErrors` stay in each
+  repository's own `Directory.Build.props` or gate (removed from the SDK defaults in 7.0).
 - Rider's suggestions and hints. No gate counts them (PRD R3), so they keep Rider's defaults.
 - Cosmetic rewrites: formatting, unused usings, redundant qualifiers and casts, `var`, braces. Rider's
   cleanup applies them without a diagnosis (PRD R7, `ref cleanup`); none of them is a warning here.
-- The rules of analyzer packages that a repository adds itself: xunit.analyzers, MSTest.Analyzers,
-  AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.Analyzers,
-  Microsoft.VisualStudio.Threading.Analyzers, ANcpLua.Analyzers and ANcpLua.Fprog.Analyzers. They
-  fire only where the package is referenced, and their authors decide them; ANcpLua.Analyzers from 3.2.0
-  gives each rule one of the two states of this set as its default (Q2). Until 5.1 the SDK shipped a file
+- The rules of analyzer packages that a repository adds itself (`xunit.analyzers`, `MSTest.Analyzers`,
+  `AwesomeAssertions.Analyzers`, `Microsoft.CodeAnalysis.Analyzers`,
+  `Microsoft.VisualStudio.Threading.Analyzers`), and of `ANcpLua.Ward` (which the SDK installs since 6.1;
+  it replaced `ANcpLua.Analyzers`, archived 2026-12-15, and absorbed `ANcpLua.Fprog.Analyzers` in 1.0.0;
+  SDK 7.0 pins 1.0.1). Their authors decide their states; historically `ANcpLua.Analyzers` from 3.2.0 gave each rule
+  one of the two states of this set as its default (Q2). Until 5.1 the SDK shipped a file
   `Analyzer.<package>.editorconfig` for each package it injected, and each line of those files equalled
   the package's default (checked 2026-12-11 for ANcpLua.Analyzers 3.2.0, xunit.analyzers,
   AwesomeAssertions.Analyzers, Microsoft.CodeAnalysis.BannedApiAnalyzers and System.ClientModel), so 6.0,
@@ -113,7 +114,7 @@ What held before this change, and what the probes for it showed. Commits are of 
 | --- | --- | --- |
 | `Global.editorconfig` | compiler diagnostics the set changes, and 64 IDE rules | hand |
 | `Compiler.editorconfig` | the other IDE rules of the SDK's code-style analyzers | `tools/ConfigFilesGenerator`, decisions by hand |
-| `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` | 327 CA rules | the generator, decisions by hand |
+| `Analyzer.Microsoft.CodeAnalysis.NetAnalyzers.editorconfig` | 325 CA rules | the generator, decisions by hand |
 | `Rider.editorconfig` | 341 Rider inspections | hand |
 | `CodingStyle.editorconfig`, `NamingConvention.editorconfig` | style preferences that cleanup applies; they report nothing | hand |
 | `Analyzer.Microsoft.CodeAnalysis.Analyzers.editorconfig` | the RS rules of the Roslyn SDK analyzers, at their defaults (out of scope above) | the generator |
@@ -182,7 +183,7 @@ now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
   nothing: the API is no longer experimental. The id needs neither a `NoWarn` nor a key, and the set has none for it. No
   ANcpLua repository set `UseInterceptors` (searched 2026-12-11).
 
-**Code style analyzers (IDE), 13 on, 110 off.**
+**Code style analyzers (IDE), 13 on, 109 off** (plus `IDE0005_gen`, `EnableGenerateDocumentationFile`, and `RemoveUnnecessaryImportsFixable`, all `none`).
 
 | Family | Rules | State | Reason |
 | --- | --- | --- | --- |
@@ -197,7 +198,7 @@ now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
 | Unnecessary suppression | IDE0079 | off | does not report in a build (see Today) |
 | Rules with an owner elsewhere | IDE0035, IDE0043, IDE0280, IDE0010, IDE0072 | off | CS0162, CA2241, CA1507, and the compiler's exhaustiveness errors |
 
-**Code quality analyzers (CA), 68 on, 259 off.**
+**Code quality analyzers (CA), 68 on, 257 off.**
 
 | Family | Rules on | Reason |
 | --- | --- | --- |
@@ -224,7 +225,7 @@ now (A10); the fourth needs no decision. Probes on SDK 11.0.101, 2026-12-11:
 | Depends on intent | CA1308, CA1812, CA1849, CA2007 | the right fix depends on what the code is for |
 | Wrong in most findings | CA1508, CA2025, CA2213 | in eleven repositories 32 of their 33 findings had no right fix (A8) |
 
-**Rider, 103 on, 238 off** (of the 341 C# inspections that jb 2026.3.1 reports as a warning or an
+**Rider, 103 on, 238 off** (of the 341 C# inspections that jb 2026.3.2 reports as a warning or an
 error by default, not counting its copies of compiler warnings).
 
 | Family | Count | State | Reason |
@@ -253,7 +254,7 @@ the version in `global.json`:
 ```
 
 ```json
-"msbuild-sdks": { "ANcpLua.NET.Sdk": "6.2.17" }
+"msbuild-sdks": { "ANcpLua.NET.Sdk": "7.0.0" }
 ```
 
 MSBuild imports the SDK's `Sdk.props` at the top of that file; it imports the build defaults and
@@ -525,4 +526,4 @@ family", Compiler, measured each id.
   from `suggestion` to `warning`, 13 rules from `warning` to `none` and 33 from `suggestion` to `none`.
   Its rules' defaults carry the same states (each line of the SDK's copy equalled its rule's default,
   checked 2026-12-11), so since 6.0 the package's defaults decide and `src/Config` has no file for it,
-  as for ANcpLua.Fprog.Analyzers.
+  as for ANcpLua.Fprog.Analyzers (absorbed into ANcpLua.Ward 1.0.1 in SDK 7.0).

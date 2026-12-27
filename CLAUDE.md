@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) and other AI agents when
 working with code in this repository. Per-directory
-`CLAUDE.md` files also exist under `src/`, `tools/`, and `tests/` — read them when working
+`CLAUDE.md` files also exist under `src/`, `tools/`, and `tests/ANcpLua.Sdk.Tests/` — read them when working
 in those areas.
 
 This is an **additional MSBuild SDK** (not an application) since 6.0 (2026-12-11): a consumer keeps
@@ -107,10 +107,12 @@ reaches every project under that `Directory.Build.props`, also one that is not C
 
 ## Core defaults
 
-`src/Build/Common/Common.props` sets eleven properties, each with `Condition="'$(X)' == ''"`, so a project
+`src/Build/Common/Common.props` sets nine properties, each with `Condition="'$(X)' == ''"`, so a project
 that sets one keeps its value (`SdkTests.Build_WhenTheProjectSetsADefault_KeepsItsOwnValue`): five build and
-restore defaults, four language conventions, and the two warnings-as-errors properties, which it sets only in
-CI and Release. It also sets `ContinuousIntegrationBuild`, likewise only while empty, from the environment. The
+restore defaults and four language conventions. It also sets `ContinuousIntegrationBuild`, likewise only while
+empty, from the environment. Since 7.0 it does not set `TreatWarningsAsErrors` or `MSBuildTreatWarningsAsErrors`
+— strict repositories opt in themselves (`Directory.Build.props` or `-p:TreatWarningsAsErrors=true` /
+`-p:MSBuildTreatWarningsAsErrors=true`). The
 language conventions are one default for every consumer, so no repository restates them.
 
 | Property | Value | Notes |
@@ -123,7 +125,6 @@ language conventions are one default for every consumer, so no repository restat
 | `LangVersion` | `latest` | also for `netstandard2.0` analyzers and generators, which would get C# 7.3 |
 | `Nullable`, `ImplicitUsings` | `enable` | |
 | `GenerateDocumentationFile` | `true` | the rule set turns CS1591, CS1573 and CS1712 off with keys, not a `NoWarn`; CS1570, CS1572 and the other XML-comment checks stay warnings |
-| `TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors` | `true` | when `ContinuousIntegrationBuild` is `true` or `-c Release` is passed |
 | `ContinuousIntegrationBuild` | `true` | on a build service, by the rules below |
 
 `RestoreUseStaticGraphEvaluation` is no default since 6.2 (5.x, 6.0 and 6.1 set `true`). A solution's restore
@@ -143,12 +144,12 @@ has a case for each). A flag counts when it is set to anything but `0` or a word
 when it is set: `JENKINS_URL`, `BITBUCKET_BUILD_NUMBER`, `CODEBUILD_BUILD_ID`, `TEAMCITY_VERSION`,
 `JB_SPACE_API_URL`; `BUILD_ID` counts with `BUILD_URL` (Jenkins) or `PROJECT_ID` (Google Cloud Build).
 
-**A change of CI mode compiles again.** MSBuild skips `CoreCompile` when the hash in
+**A change of CI or warning-as-error mode compiles again.** MSBuild skips `CoreCompile` when the hash in
 `obj/*.CoreCompileInputs.cache` is unchanged, and that hash leaves out the properties that make a warning an
 error. Common.props adds `ContinuousIntegrationBuild`, `TreatWarningsAsErrors`, `WarningsAsErrors`,
-`WarningsNotAsErrors` and `NoWarn` to it (`CoreCompileCache` items), so `GITHUB_ACTIONS=true dotnet build`
-after a Debug build fails as a clean build does; until 6.1.x it ended with exit 0 and no output
-(`SdkTests.Build_InCiAfterALocalDebugBuild_CompilesAgainAndFailsOnTheWarning`).
+`WarningsNotAsErrors` and `NoWarn` to it (`CoreCompileCache` items), so turning `TreatWarningsAsErrors` on
+after a Debug build compiles again instead of ending with exit 0 and no output
+(`SdkTests.Build_WhenTreatWarningsAsErrorsTurnsOnAfterADebugBuild_CompilesAgainAndFailsOnTheWarning`).
 
 `src/Config/Rules.props` sets four properties without a condition: `EnableNETAnalyzers`,
 `EnforceCodeStyleInBuild` (both `true`), `AnalysisLevel` `latest` and `AnalysisMode` `None`. A project file or

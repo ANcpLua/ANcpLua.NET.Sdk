@@ -117,7 +117,7 @@ public sealed partial class RuleSetTests(PackageFixture fixture) : SdkTestBase(f
         result.ShouldSucceed().ShouldHaveWarning("IDE0051");
         result.ShouldHaveRecordedProperty("EnforceCodeStyleInBuild", "true");
         result.ShouldHaveRecordedProperty("AnalysisMode", "None");
-        // The SDK writes documentation files; it turns warnings into errors only in CI and Release.
+        // The SDK writes documentation files and leaves TreatWarningsAsErrors to the repository (since 7.0).
         result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "true");
         result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
     }

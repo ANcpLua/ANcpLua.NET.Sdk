@@ -74,15 +74,6 @@
     <ContinuousIntegrationBuild Condition="'$(BUILD_ID)' != '' AND ('$(BUILD_URL)' != '' OR '$(PROJECT_ID)' != '')">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
-  <!-- A warning fails a CI or Release build; a Debug build on a laptop keeps it a warning. After the CI
-       detection above, so a build service's build sees ContinuousIntegrationBuild. Configuration counts
-       when it is passed with -c; a project's own default comes later. MSBuildTreatWarningsAsErrors does
-       the same for warnings of MSBuild tasks and targets, as 5.x did. -->
-  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND ('$(ContinuousIntegrationBuild)' == 'true' OR '$(Configuration)' == 'Release')">
-    <TreatWarningsAsErrors Condition="'$(TreatWarningsAsErrors)' == ''">true</TreatWarningsAsErrors>
-    <MSBuildTreatWarningsAsErrors Condition="'$(MSBuildTreatWarningsAsErrors)' == ''">true</MSBuildTreatWarningsAsErrors>
-  </PropertyGroup>
-
   <!-- Ward (ANcpLua.Ward, github.com/ANcpLua/Ward), the rules for mistakes coding agents make, in every C# project
        since 6.1 (2026-12-12). <Ward>off</Ward> in a repository's Directory.Build.props or in a project keeps the
        package installed and its rules out of the build (Ward 0.1.2 and later). Renovate's NuGet manager raises the
@@ -91,16 +82,16 @@
        ManagePackageVersionsCentrally from a Directory.Packages.props imported later counts. Ward's own analyzer
        project packs ANcpLua.Ward and would reference itself (NU1108). -->
   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(PackageId)' != 'ANcpLua.Ward'">
-    <GlobalPackageReference Include="ANcpLua.Ward" Version="0.5.1" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />
-    <PackageReference Include="ANcpLua.Ward" Version="0.5.1" PrivateAssets="all" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
+    <GlobalPackageReference Include="ANcpLua.Ward" Version="1.0.1" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />
+    <PackageReference Include="ANcpLua.Ward" Version="1.0.1" PrivateAssets="all" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
   </ItemGroup>
 
-  <!-- A change of CI mode compiles again. MSBuild skips CoreCompile when no input changed, and the inputs
+  <!-- A change of CI or warning-as-error mode compiles again. MSBuild skips CoreCompile when no input changed, and the inputs
        it hashes into obj/*.CoreCompileInputs.cache (_GenerateCompileDependencyCache, Microsoft.Common.CurrentVersion.targets)
        are the sources, references, DefineConstants, LangVersion, Deterministic and PathMap, not the properties
-       that make a warning an error. After a Debug build, `GITHUB_ACTIONS=true dotnet build` therefore
-       ended with exit 0 and no output where a clean build failed (debunk D4.4, 2026-12-11). Items are
-       evaluated after every property, so these carry the project's final values. -->
+       that turn warnings into errors. Keeping these in CoreCompileCache ensures that turning TreatWarningsAsErrors on
+       (for example in CI or via -p:TreatWarningsAsErrors=true) after a Debug build compiles again instead of skipping
+       CoreCompile (debunk D4.4, 2026-12-11). Items are evaluated after every property, so these carry the project's final values. -->
   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <CoreCompileCache Include="ContinuousIntegrationBuild=$(ContinuousIntegrationBuild)" />
     <CoreCompileCache Include="TreatWarningsAsErrors=$(TreatWarningsAsErrors)" />

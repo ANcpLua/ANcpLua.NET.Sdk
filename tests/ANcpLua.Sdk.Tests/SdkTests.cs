@@ -107,7 +107,6 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
             .WithProperty("Nullable", "disable")
             .WithProperty("ImplicitUsings", "disable")
             .WithProperty("GenerateDocumentationFile", "false")
-            .WithProperty("TreatWarningsAsErrors", "false")
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(environmentVariables: [.. project.GitHubEnvironmentVariables]);
 
@@ -120,11 +119,11 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         result.ShouldHaveRecordedProperty("Nullable", "disable");
         result.ShouldHaveRecordedProperty("ImplicitUsings", "disable");
         result.ShouldHaveRecordedProperty("GenerateDocumentationFile", "false");
-        // On GitHub Actions the SDK would set true; the project's false stays.
+        // Since 7.0 the SDK does not turn warnings into errors; Microsoft.NET.Sdk's own false stays.
         result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
+        result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", null);
         // The defaults it does not set stay.
         result.ShouldHaveRecordedProperty("RestoreSerializeGlobalProperties", "true");
-        result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", "true");
 
         using var assets = await ReadAssetsAsync(project);
         var restore = assets.RootElement.GetProperty("project").GetProperty("restore");
@@ -238,7 +237,7 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
     }
 
     [Fact]
-    public async Task Build_OnGitHubActions_IsAContinuousIntegrationBuildThatTreatsWarningsAsErrors()
+    public async Task Build_OnGitHubActions_IsAContinuousIntegrationBuildThatKeepsWarningsAsWarnings()
     {
         await using var project = CreateProject("ContinuousIntegrationBuild", "TreatWarningsAsErrors", "MSBuildTreatWarningsAsErrors");
 
@@ -249,44 +248,38 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
 
         result.ShouldSucceed();
         result.ShouldHaveRecordedProperty("ContinuousIntegrationBuild", "true");
-        result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "true");
-        result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", "true");
+        result.ShouldHaveRecordedProperty("TreatWarningsAsErrors", "false");
+        result.ShouldHaveRecordedProperty("MSBuildTreatWarningsAsErrors", null);
     }
 
     [Fact]
-    public async Task Build_InRelease_TurnsACompilerWarningIntoAnError()
+    public async Task Build_InRelease_KeepsCompilerWarningsAsWarningsByDefault()
     {
         await using var project = CreateProject();
 
-        // MSBuildTreatWarningsAsErrors alone also fails the build, so it is off here: the compiler's error
-        // comes from TreatWarningsAsErrors, which the SDK sets in Release.
         var result = await project
             .WithOutputType(Val.Library)
-            .WithProperty("MSBuildTreatWarningsAsErrors", "false")
             .AddSource("Sample.cs", UnusedPrivateMember)
             .BuildAsync(["--configuration", "Release"]);
 
-        Assert.True(result.HasError("IDE0051"), result.Output);
-        Assert.NotEqual(0, result.ExitCode);
-        Assert.Equal("true", await EvaluateAsync(project, "TreatWarningsAsErrors", "-p:Configuration=Release"));
+        result.ShouldSucceed().ShouldHaveWarning("IDE0051");
+        Assert.Equal("false", await EvaluateAsync(project, "TreatWarningsAsErrors", "-p:Configuration=Release"));
     }
 
     [Fact]
-    public async Task Build_InRelease_TurnsAnMSBuildWarningIntoAnError()
+    public async Task Build_InRelease_KeepsMSBuildWarningsAsWarningsByDefault()
     {
         await using var project = CreateProject();
 
-        // TreatWarningsAsErrors is off here, so the error comes from MSBuildTreatWarningsAsErrors.
         var result = await project
             .WithOutputType(Val.Library)
-            .WithProperty("TreatWarningsAsErrors", "false")
             .WithAdditionalProjectElement(CustomWarningTarget())
             .AddSource("Sample.cs", "namespace Consumer; public sealed class Sample { }")
             .BuildAsync(["--configuration", "Release"]);
 
-        Assert.True(result.OutputContains("error : CustomWarning"), result.Output);
-        Assert.NotEqual(0, result.ExitCode);
-        Assert.Equal("true", await EvaluateAsync(project, "MSBuildTreatWarningsAsErrors", "-p:Configuration=Release"));
+        result.ShouldSucceed();
+        Assert.True(result.OutputContains("warning : CustomWarning"), result.Output);
+        Assert.Equal("", await EvaluateAsync(project, "MSBuildTreatWarningsAsErrors", "-p:Configuration=Release"));
     }
 
     /// <summary>
@@ -714,15 +707,16 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         using var evaluation = JsonDocument.Parse(output[output.IndexOf('{', StringComparison.Ordinal)..]);
         var properties = evaluation.RootElement.GetProperty("Properties");
         Assert.Equal(isCi ? "true" : "", properties.GetProperty("ContinuousIntegrationBuild").GetString());
-        Assert.Equal(isCi ? "true" : "false", properties.GetProperty("TreatWarningsAsErrors").GetString());
+        Assert.Equal("false", properties.GetProperty("TreatWarningsAsErrors").GetString());
     }
 
     /// <summary>
-    ///     A change of CI mode compiles again: after a Debug build, `GITHUB_ACTIONS=true dotnet build` skipped
-    ///     CoreCompile and ended with exit 0 and no output, where a clean build failed (debunk D4.4, 2026-12-11).
+    ///     A change of warning-as-error mode compiles again: after a Debug build, `-p:TreatWarningsAsErrors=true`
+    ///     skipped CoreCompile and ended with exit 0 and no output unless TreatWarningsAsErrors is in CoreCompileCache
+    ///     (debunk D4.4, 2026-12-11).
     /// </summary>
     [Fact]
-    public async Task Build_InCiAfterALocalDebugBuild_CompilesAgainAndFailsOnTheWarning()
+    public async Task Build_WhenTreatWarningsAsErrorsTurnsOnAfterADebugBuild_CompilesAgainAndFailsOnTheWarning()
     {
         await using var project = CreateProject();
         project.WithOutputType(Val.Library).AddSource("Sample.cs", UnusedPrivateMember);
@@ -730,11 +724,11 @@ public sealed class SdkTests(PackageFixture fixture) : SdkTestBase(fixture)
         var local = await project.BuildAsync(["--configuration", "Debug"]);
         local.ShouldSucceed().ShouldHaveWarning("IDE0051");
 
-        // The same tree, no file written again; only the environment says CI.
-        var ci = await project.BuildAsync(["--configuration", "Debug"], [.. project.GitHubEnvironmentVariables]);
+        // The same tree, no file written again; only TreatWarningsAsErrors turns on.
+        var strict = await project.BuildAsync(["--configuration", "Debug", "-p:TreatWarningsAsErrors=true"]);
 
-        Assert.NotEqual(0, ci.ExitCode);
-        Assert.True(ci.HasError("IDE0051"), ci.Output);
+        Assert.NotEqual(0, strict.ExitCode);
+        Assert.True(strict.HasError("IDE0051"), strict.Output);
     }
 
     /// <summary>

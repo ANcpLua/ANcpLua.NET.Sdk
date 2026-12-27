@@ -49,7 +49,7 @@ dotnet_diagnostic.IDE0005.severity = none
 dotnet_diagnostic.IDE0007.severity = none
 
 # IDE0010: Add missing cases to switch statement
-# Off: Exhaustive matching is owned by the compiler (CS8509, CS8655, CS8846 as errors) and, for unions, by ANcpLua.Fprog.Analyzers.
+# Off: Exhaustive matching is owned by the compiler (CS8509, CS8655, CS8846 as errors) and, for unions, by ANcpLua.Ward.
 dotnet_diagnostic.IDE0010.severity = none
 
 # IDE0011: Add braces
@@ -218,7 +218,7 @@ dotnet_diagnostic.IDE0065.severity = none
 dotnet_diagnostic.IDE0066.severity = warning
 
 # IDE0072: Add missing cases to switch expression
-# Off: Exhaustive matching is owned by the compiler (CS8509, CS8655, CS8846 as errors) and, for unions, by ANcpLua.Fprog.Analyzers.
+# Off: Exhaustive matching is owned by the compiler (CS8509, CS8655, CS8846 as errors) and, for unions, by ANcpLua.Ward.
 dotnet_diagnostic.IDE0072.severity = none
 
 # IDE0078: Off: Style preference; cleanup applies it, nobody needs a warning for it.
