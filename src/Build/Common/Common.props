@@ -82,8 +82,8 @@
        ManagePackageVersionsCentrally from a Directory.Packages.props imported later counts. Ward's own analyzer
        project packs ANcpLua.Ward and would reference itself (NU1108). -->
   <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' AND '$(PackageId)' != 'ANcpLua.Ward'">
-    <GlobalPackageReference Include="ANcpLua.Ward" Version="1.0.4" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />
-    <PackageReference Include="ANcpLua.Ward" Version="1.0.4" PrivateAssets="all" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
+    <GlobalPackageReference Include="ANcpLua.Ward" Version="1.1.0" Condition="'$(ManagePackageVersionsCentrally)' == 'true'" />
+    <PackageReference Include="ANcpLua.Ward" Version="1.1.0" PrivateAssets="all" Condition="'$(ManagePackageVersionsCentrally)' != 'true'" />
   </ItemGroup>
 
   <!-- A change of CI or warning-as-error mode compiles again. MSBuild skips CoreCompile when no input changed, and the inputs
